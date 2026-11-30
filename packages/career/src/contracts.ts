@@ -47,6 +47,7 @@ const skill = z.string().min(1).max(400);
 const url = z.string().trim().min(1).max(500);
 export const careerRequest = z.discriminatedUnion("type", [
   z.object({ type: z.literal("connectGoogleFile"), kind: googleKind }),
+  z.object({ type: z.literal("connectPublisherGoogle"), kind: googleKind }),
   z.object({
     type: z.literal("savePortfolio"),
     id: z.uuid().optional(),
@@ -66,6 +67,7 @@ export const careerRequest = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("learnWriting"),
     posts: z.array(z.string().trim().min(1).max(3000)).max(8),
+    sentSample: z.string().trim().min(1).max(3000).optional(),
     useSent: z.boolean(),
   }),
   z.object({
@@ -123,6 +125,11 @@ export const careerRequest = z.discriminatedUnion("type", [
     notes: z.string().max(16_000),
   }),
   z.object({ type: z.literal("saveCampaign"), id: id.optional(), campaign }),
+  z.object({
+    type: z.literal("startCampaign"),
+    campaign,
+    board: boardToken.optional(),
+  }),
   z.object({
     type: z.literal("interpretCampaign"),
     prompt: z.string().trim().min(1).max(1600),
@@ -236,6 +243,8 @@ export type CareerReply =
   | {
       ok: true;
       google?: { gmail: boolean; calendar: boolean };
+      publisherGoogle?: boolean;
+      run?: Run;
       messages?: MailCandidate[];
       portfolioDraft?: z.infer<typeof portfolioItem>;
       writingPreview?: WritingProfile;

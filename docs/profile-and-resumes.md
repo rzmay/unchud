@@ -12,7 +12,7 @@ Open **Applicant profile → Profile sources** and choose **Link existing accoun
 
 ### Use your writing style
 
-Paste posts you authored on your professional platforms, separated by a blank line. With a read-only Gmail connection and the sent-email option selected, Unchud retrieves up to eight recent work-related sent messages. It uses plain-text bodies and strips common quoted replies and contact markers before sending the samples to the local model. Review and save the reusable traits. Raw samples are used for the current analysis. The saved traits are editable and removable. Profile drafting uses these traits by default when they exist, and resume generation uses them when selected.
+Paste posts you authored on your professional platforms, separated by a blank line. Under **Add a sent email sample**, paste an email you wrote or opt in to sampling recent work-related messages from a read-only Gmail connection. Unchud strips common quoted replies and contact markers before sending the plain text to the local model. Review and save the reusable traits. Raw samples are used for the current analysis. The saved traits are editable and removable. Profile drafting uses these traits by default when they exist, and resume generation uses them when selected.
 
 To set up Google, choose **Use OAuth client file** under Gmail or Calendar in **Integrations**. The file picker accepts the JSON exported for a Google Desktop OAuth client. The app parses the file in the main process. It stores credentials with the granted connection through the existing Keychain-backed vault. [Google setup](google.md)
 

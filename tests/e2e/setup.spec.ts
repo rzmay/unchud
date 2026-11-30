@@ -24,6 +24,10 @@ test("opens the desktop shell and checks navigation, theme, hardware and IPC val
   try {
     const window = await app.firstWindow();
     await expect(
+      window.getByRole("heading", { name: "Add your resume" }),
+    ).toBeVisible();
+    await window.getByRole("button", { name: "Setup", exact: true }).click();
+    await expect(
       window.getByRole("heading", { name: "Set up your local runtime." }),
     ).toBeVisible();
     await expect(window.getByText("Available storage")).toBeVisible();
@@ -41,9 +45,6 @@ test("opens the desktop shell and checks navigation, theme, hardware and IPC val
     await expect(
       window.getByRole("heading", { name: "OpenClaw" }),
     ).toBeVisible();
-    const toggle = window.getByRole("button", { name: /appearance/i });
-    await toggle.click();
-    await expect(toggle).toBeVisible();
     await pageTheme(window);
     await app.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()[0].setSize(830, 650),
@@ -190,13 +191,19 @@ test("saves a campaign, queues a source, persists a fact and reviews a local ski
 
 async function pageTheme(page: import("@playwright/test").Page) {
   const html = page.locator("html");
-  const current = await html.getAttribute("data-theme");
-  expect(["light", "dark"]).toContain(current);
-  await page.getByRole("button", { name: /appearance/i }).click();
-  await expect(html).toHaveAttribute(
-    "data-theme",
-    current === "light" ? "dark" : "light",
-  );
+  const appearance = page.getByLabel("Appearance", { exact: true });
+  await expect(appearance).toHaveValue("system");
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(html).toHaveAttribute("data-theme", "light");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await appearance.selectOption("light");
+  await expect(html).toHaveAttribute("data-theme", "light");
+  await appearance.selectOption("dark");
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await appearance.selectOption("system");
+  await expect(html).toHaveAttribute("data-theme", "light");
 }
 
 test("builds a portfolio, opens both profile paths, and honors particle preferences", async () => {
@@ -216,6 +223,7 @@ test("builds a portfolio, opens both profile paths, and honors particle preferen
       BrowserWindow.getAllWindows()[0].setSize(1280, 870),
     );
     await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.getByRole("button", { name: "Setup", exact: true }).click();
     const canvas = page.locator(".brand-particles");
     await expect(canvas).toHaveAttribute(
       "data-particle-state",
@@ -253,6 +261,8 @@ test("builds a portfolio, opens both profile paths, and honors particle preferen
     await expect(
       page.getByRole("button", { name: "Draft profile locally" }),
     ).toBeVisible();
+    await page.getByText("Add a sent email sample", { exact: true }).click();
+    await expect(page.getByLabel("Email you wrote")).toBeVisible();
     await expect(
       page.getByLabel("Also analyze up to eight recent sent Gmail messages"),
     ).not.toBeChecked();
@@ -312,6 +322,138 @@ test("builds a portfolio, opens both profile paths, and honors particle preferen
     });
   } finally {
     await instance.close();
+    await rm(profile, { recursive: true, force: true });
+  }
+});
+
+test("guides a first-time user through a resume, profile, and run", async () => {
+  const profile = await mkdtemp(join(tmpdir(), "unchud-guide-e2e-"));
+  let app = await launchDesktop(profile);
+  try {
+    let page = await app.firstWindow();
+    await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0].setSize(830, 650),
+    );
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(
+      page.getByLabel("Appearance", { exact: true }),
+    ).toBeInViewport();
+    await expect(
+      page.getByRole("heading", { name: "Add your resume" }),
+    ).toBeFocused();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await page.screenshot({ path: test.info().outputPath("guide-dark.png") });
+    const resume = join(profile, "fixture-resume.txt");
+    await writeFile(resume, "Example applicant\nExperience in analytics.\n");
+    await app.evaluate(({ dialog }, path) => {
+      dialog.showOpenDialog = async () => ({
+        canceled: false,
+        filePaths: [path],
+      });
+      dialog.showMessageBox = async () => ({
+        response: 1,
+        checkboxChecked: false,
+      });
+    }, resume);
+    await page.keyboard.press("Tab");
+    await expect(
+      page.getByRole("button", { name: "Choose a resume" }),
+    ).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("fixture-resume.txt")).toBeVisible();
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect(
+      page.getByRole("heading", { name: "Link a professional profile" }),
+    ).toBeFocused();
+    await page
+      .getByLabel("Profile URL")
+      .fill("https://github.com/FictionalContributor");
+    await page.getByRole("button", { name: "Link profile" }).click();
+    await expect(
+      page.getByText("https://github.com/fictionalcontributor"),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect(
+      page.getByRole("heading", { name: "Set up your first run" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Finish later" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Campaigns", exact: true }),
+    ).toBeVisible();
+
+    await app.close();
+    app = await launchDesktop(profile);
+    page = await app.firstWindow();
+    await expect(
+      page.getByRole("heading", { name: "Set up your first run" }),
+    ).toBeVisible();
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.getByLabel("Campaign name").fill("First guided search");
+    await page
+      .getByLabel("Desired roles")
+      .fill("Data analyst, Business analyst");
+    await page.getByLabel("Search a Greenhouse job board now").check();
+    await expect(
+      page.getByLabel("Board name from the Greenhouse URL"),
+    ).toBeVisible();
+    await page.getByLabel("Search a Greenhouse job board now").uncheck();
+    await page.screenshot({ path: test.info().outputPath("guide-light.png") });
+    await page.getByRole("button", { name: "Save run setup" }).click();
+    await expect(
+      page.getByRole("heading", { name: "You’re ready to work" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Open campaigns" }).click();
+    await expect(
+      page.getByRole("button", { name: /First guided search/ }),
+    ).toBeVisible();
+    await expect(
+      page.locator("summary").filter({ hasText: "First guided search" }),
+    ).toBeVisible();
+  } finally {
+    await app.close();
+    await rm(profile, { recursive: true, force: true });
+  }
+});
+
+test("shows the Google connection supported by the installed build", async () => {
+  const profile = await mkdtemp(join(tmpdir(), "unchud-oauth-e2e-"));
+  const app = await launchDesktop(profile);
+  try {
+    const page = await app.firstWindow();
+    await page
+      .getByRole("button", { name: "Integrations", exact: true })
+      .click();
+    const hasPublisher = process.env.UNCHUD_E2E_PUBLISHER_GOOGLE === "1";
+    await expect(
+      page.getByRole("button", {
+        name: hasPublisher ? "Connect Google" : "Choose OAuth client file",
+        exact: true,
+      }),
+    ).toHaveCount(2);
+    expect(
+      await page.evaluate(() =>
+        globalThis.window.unchudCareer.invoke({ type: "googleStatus" }),
+      ),
+    ).toEqual({
+      ok: true,
+      google: { gmail: false, calendar: false },
+      publisherGoogle: hasPublisher,
+    });
+    if (!hasPublisher) {
+      expect(
+        await page.evaluate(() =>
+          globalThis.window.unchudCareer.invoke({
+            type: "connectPublisherGoogle",
+            kind: "gmail",
+          }),
+        ),
+      ).toEqual({
+        ok: false,
+        message: "This build has no publisher-provided Google client.",
+      });
+    }
+  } finally {
+    await app.close();
     await rm(profile, { recursive: true, force: true });
   }
 });

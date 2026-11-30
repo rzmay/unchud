@@ -1,23 +1,39 @@
 # Google integrations
 
-Connect Gmail and Calendar separately from **Integrations**. Each connection has its own permission and encrypted local refresh token. Google hosts sign-in and consent in the system browser. Unchud uses PKCE and a temporary loopback callback. Disconnect locally to remove the saved credentials. Use your Google Account's third-party access settings to revoke access on Google's side.
+Connect Gmail and Calendar separately from **Integrations**. Each connection requests its own read-only scope and saves its refresh token on the Mac using Keychain-backed encryption. Google hosts sign-in and consent in the system browser. Unchud uses PKCE and a temporary loopback callback. **Disconnect locally** removes the saved grant. To revoke the grant at Google, use your Google Account's third-party connections page. [Desktop OAuth](https://developers.google.com/identity/protocols/oauth2/native-app) · [Google Account connections](https://myaccount.google.com/connections)
 
-## Set up a desktop OAuth client
+## Set up Google for your own build
 
-1. Create or select a project in Google Cloud Console.
-2. Enable the Gmail API and Google Calendar API for the connections you need.
-3. Configure the OAuth consent screen and add your Google account as a test user if required by the project.
-4. Create an OAuth client of type **Desktop app**.
-5. Enter the desktop client ID and client secret in the relevant Unchud connection panel. Approve the read-only scope in the browser. Verify that the desktop panel reports the connection as saved.
+1. Create a project in Google Cloud and enable the Gmail and Google Calendar APIs for the features you want.
+2. In **Google Auth Platform**, configure **Branding**, select **External** under **Audience** for users outside your Workspace organization, and add designated test users while the app is in **Testing**. Refresh tokens for these scopes in External Testing expire after seven days.
+3. Under **Data Access**, declare the scopes the app uses. Gmail uses `https://www.googleapis.com/auth/gmail.readonly`. Calendar uses `https://www.googleapis.com/auth/calendar.freebusy`.
+4. Under **Clients**, create a **Desktop app** client and download its JSON. Store it in the ignored `.local/` directory or outside the checkout.
+5. Open **Integrations**, select **Choose OAuth client file** in the relevant panel, and sign in through the browser.
 
-Production deployment may require Google verification, especially for Gmail access. [Google desktop OAuth](https://developers.google.com/identity/protocols/oauth2/native-app)
+[Google Auth Platform setup](https://developers.google.com/workspace/guides/configure-oauth-consent) · [Google authorization and token expiration](https://developers.google.com/identity/protocols/oauth2)
+
+## Distribute Unchud to other people
+
+Use a dedicated production project and a Desktop app client owned by the publisher. The installer can carry this client. Each person clicks **Connect Google** and consents with their own account. For development and self-hosted builds, `npm run package` omits the publisher client unless a file is passed explicitly.
+
+```sh
+UNCHUD_GOOGLE_DESKTOP_CLIENT_FILE="$PWD/.local/production-desktop-client.json" npm run package
+```
+
+The packager validates the Desktop client file and includes only its client ID and paired desktop client secret. Google treats installed apps as public clients, so anyone with the installer can extract these values. The publisher client identifies the app. Every user still grants account access individually. [Google desktop OAuth](https://developers.google.com/identity/protocols/oauth2/native-app)
+
+| Can be public                                                                                                             | Keep out of Git                                                                                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Source code, the logo, OAuth scope names, public release client ID, setup instructions, and the production privacy policy | Downloaded OAuth JSON, local environment files, web application client secrets, service account keys, access and refresh tokens, private signing assets, and user data |
+
+The repo ignores `.local/`, downloaded `client_secret*.json` files in the root, and local root `.env` files. Use `.local/` even if Google or a credential manager gives the file a different name. Release automation can materialize the production Desktop client file from its protected configuration at build time. Supply signing credentials through the release environment according to the signing provider’s instructions.
+
+Before distributing Gmail access, complete Google’s production verification for the restricted `gmail.readonly` scope. Publish the app homepage and a privacy policy that covers Google data use and Limited Use. Google requires a security assessment when restricted data is accessed from or through a third-party server. The app currently processes optional writing samples on the user’s Mac. Include that use in the verification submission. For releases using AI tools to obtain Workspace data, review the Workspace AI Tools Addendum, which takes effect February 1, 2027. Google specifies MCP or its Workspace CLI for covered access. [Restricted-scope verification](https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification) · [Google Workspace user data policy](https://developers.google.com/workspace/workspace-api-user-data-developer-policy) · [Workspace access requirements](https://developers.google.com/workspace/guides/quota-usage-tiers)
 
 ## Review Gmail application messages
 
-Choose a date range and optionally enter an employer. Unchud fetches up to 30 matches and requests only the sender and subject headers. It suggests a status for each message. Choose a message, confirm employer, role, and requisition ID if available, then save the event. Unchud uses the Gmail message ID to deduplicate imports. Ambiguous matches remain uncommitted. [Gmail message list API](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/list)
+Choose a date range and optionally enter an employer. Unchud fetches up to 30 matches and requests sender and subject headers. Select a message, confirm employer, role, and requisition ID if available, then save the event. Unchud uses the Gmail message ID to deduplicate imports. The separate writing-style workflow in **Applicant profile** can read up to eight work-related sent messages after the user selects that option. A local model extracts editable writing traits. [Gmail message list API](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/list)
 
 ## Find an interview time
 
-Enter the IDs of the calendars to consider, such as `primary`, select a working window in your configured system timezone, and provide interview duration and a buffer. The app returns candidate time slots outside existing events. Availability is a point-in-time view. Event creation, rescheduling, and cancellations require a future write integration. [Google Calendar free/busy API](https://developers.google.com/workspace/calendar/api/v3/reference/freebusy/query)
-
-Use **Use OAuth client file** to select the downloaded Desktop credentials JSON instead of typing its fields. For this development checkout, the supplied file lives in the ignored `.local` directory. The app reads it through the system file picker and grants access only after browser consent.
+Enter calendar IDs such as `primary`, select a working window in your configured system timezone, and provide interview duration and a buffer. Unchud returns candidate time slots outside existing events. Availability is a point-in-time view. [Google Calendar free/busy API](https://developers.google.com/workspace/calendar/api/v3/reference/freebusy/query)

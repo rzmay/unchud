@@ -6,7 +6,12 @@ import { ProfileBuilder } from "./profile-builder.js";
 import type { ResumePipeline } from "./resume-render.js";
 import { CareerHelper } from "./helper.js";
 import { GreenhouseJobs } from "./jobs.js";
-import { filterPatch, mergeFilters, validateFilters } from "./campaigns.js";
+import {
+  filterPatch,
+  mergeFilters,
+  validateFilters,
+  type Filters,
+} from "./campaigns.js";
 import type { CareerReply, CareerRequest, CareerState } from "./contracts.js";
 import { factInput, normalize } from "./records.js";
 import { identifySource, linksIn, scanSource } from "./sources.js";
@@ -71,6 +76,7 @@ export class CareerService {
           | "openSkillSource"
           | "openJobSource"
           | "connectGoogleFile"
+          | "connectPublisherGoogle"
           | "attachCareerMedia"
           | "viewCareerMedia"
           | "exportMaster"
@@ -98,6 +104,7 @@ export class CareerService {
         const emails = request.useSent
           ? await this.googleService().sentWritingSamples()
           : [];
+        if (request.sentSample) emails.unshift(request.sentSample);
         return {
           ok: true,
           writingPreview: await new ProfileBuilder(
@@ -282,6 +289,17 @@ export class CareerService {
       case "saveCampaign":
         this.store.saveCampaign({ ...request.campaign, id: request.id });
         break;
+      case "startCampaign": {
+        const filters = validateFilters(request.campaign.filters);
+        const search = request.board
+          ? await this.evaluateBoard(request.board, filters)
+          : undefined;
+        const run = this.store.transaction(() => {
+          const campaign = this.store.saveCampaign(request.campaign);
+          return this.store.createRun(campaign.id, filters, search);
+        });
+        return { ok: true, run, state: this.state() };
+      }
       case "createRun":
         this.store.createRun(request.id, request.filters);
         break;
@@ -289,20 +307,7 @@ export class CareerService {
         if (!this.store.campaigns().some(({ id }) => id === request.id))
           throw new Error("Save the campaign before starting a search.");
         const filters = validateFilters(request.filters);
-        const results = await this.jobs.evaluate(
-          request.board,
-          filters,
-          this.store.applications(),
-          [
-            ...this.store
-              .facts()
-              .filter(
-                ({ verified, category }) => verified && category === "Skill",
-              )
-              .map(({ value }) => value),
-            ...this.store.portfolio().flatMap(({ skills }) => skills),
-          ].slice(0, 100),
-        );
+        const results = await this.evaluateBoard(request.board, filters);
         this.store.createRun(request.id, filters, results);
         break;
       }
@@ -512,6 +517,21 @@ export class CareerService {
       }
     }
     return { ok: true, state: this.state() };
+  }
+
+  private evaluateBoard(board: string, filters: Filters) {
+    return this.jobs.evaluate(
+      board,
+      filters,
+      this.store.applications(),
+      [
+        ...this.store
+          .facts()
+          .filter(({ verified, category }) => verified && category === "Skill")
+          .map(({ value }) => value),
+        ...this.store.portfolio().flatMap(({ skills }) => skills),
+      ].slice(0, 100),
+    );
   }
   private async extractProfile(evidence: string, source: string) {
     if (!evidence.trim())

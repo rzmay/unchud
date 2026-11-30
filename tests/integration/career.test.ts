@@ -23,6 +23,7 @@ import {
   type LocalInference,
 } from "../../packages/career/src/service.js";
 import { GreenhouseJobs } from "../../packages/career/src/jobs.js";
+import type { CareerRequest } from "../../packages/career/src/contracts.js";
 
 const makeSkill = (body: string, name = "fixture-skill") =>
   `---\nname: ${name}\ndescription: An example local skill.\n---\n\n${body}\n`;
@@ -293,6 +294,68 @@ it("runs a public-job adapter, explains hard constraints, and sends only a board
     verdict: "excluded",
     reasons: ["Excluded role"],
   });
+});
+
+it("saves a guided campaign and its first run together, with or without a search", async () => {
+  const store = new CareerStore(":memory:");
+  const fetches: string[] = [];
+  const jobs = new GreenhouseJobs(async (url) => {
+    fetches.push(String(url));
+    return fetches.length === 1
+      ? new Response(null, { status: 404 })
+      : Response.json({ jobs: [] });
+  });
+  const service = new CareerService(
+    store,
+    new SkillService(store),
+    {
+      async inferStructured() {
+        throw new Error("First-run setup does not require inference.");
+      },
+    },
+    scanSource,
+    jobs,
+  );
+  const request: Extract<CareerRequest, { type: "startCampaign" }> = {
+    type: "startCampaign",
+    campaign: {
+      name: "Private campaign description",
+      filters: { ...defaultFilters, roles: ["Private role criteria"] },
+    },
+  };
+  try {
+    await expect(
+      service.handle({ ...request, board: "example" }),
+    ).rejects.toThrow("Greenhouse returned HTTP 404");
+    expect(store.campaigns()).toEqual([]);
+    expect(store.runs()).toEqual([]);
+    store.db.exec(
+      "CREATE TRIGGER reject_fixture BEFORE INSERT ON runs BEGIN SELECT RAISE(ABORT, 'Fixture'); END;",
+    );
+    await expect(service.handle(request)).rejects.toThrow("Fixture");
+    expect(store.campaigns()).toEqual([]);
+    store.db.exec("DROP TRIGGER reject_fixture");
+    const local = await service.handle(request);
+    expect(local).toMatchObject({
+      ok: true,
+      run: { filters: request.campaign.filters },
+    });
+    expect(store.runs()[0].search).toBeUndefined();
+    const searched = await service.handle({ ...request, board: "example" });
+    expect(searched).toMatchObject({
+      ok: true,
+      run: { search: { board: "example", total: 0 } },
+    });
+    expect(store.campaigns()).toHaveLength(2);
+    expect(store.runs()).toHaveLength(2);
+    expect(fetches).toEqual(
+      Array(2).fill(
+        "https://boards-api.greenhouse.io/v1/boards/example/jobs?content=true",
+      ),
+    );
+  } finally {
+    store.db.close();
+  }
 });
 
 it("stores byte-identical resume copies and keeps notes separate", async () => {

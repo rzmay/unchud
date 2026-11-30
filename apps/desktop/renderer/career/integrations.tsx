@@ -10,10 +10,12 @@ import { Panel, dateLabel, split, submit, value, type Send } from "./forms.js";
 
 export function Integrations({ send }: { send: Send }) {
   const [google, setGoogle] = useState<{ gmail: boolean; calendar: boolean }>();
+  const [publisher, setPublisher] = useState(false);
   useEffect(() => {
-    void send({ type: "googleStatus" }).then((reply) =>
-      setGoogle(reply?.google),
-    );
+    void send({ type: "googleStatus" }).then((reply) => {
+      setGoogle(reply?.google);
+      setPublisher(Boolean(reply?.publisherGoogle));
+    });
   }, []);
   return (
     <div className="columns career-columns">
@@ -22,6 +24,7 @@ export function Integrations({ send }: { send: Send }) {
           <GoogleConnection
             kind="gmail"
             connected={google?.gmail}
+            publisher={publisher}
             send={send}
             update={setGoogle}
           />
@@ -33,6 +36,7 @@ export function Integrations({ send }: { send: Send }) {
           <GoogleConnection
             kind="calendar"
             connected={google?.calendar}
+            publisher={publisher}
             send={send}
             update={setGoogle}
           />
@@ -46,56 +50,76 @@ export function Integrations({ send }: { send: Send }) {
 function GoogleConnection({
   kind,
   connected,
+  publisher,
   send,
   update,
 }: {
   kind: GoogleKind;
   connected?: boolean;
+  publisher: boolean;
   send: Send;
   update: (value: { gmail: boolean; calendar: boolean }) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  async function connectFrom(
+    type: "connectPublisherGoogle" | "connectGoogleFile",
+  ) {
+    const reply = await send({ type, kind });
+    if (reply?.google) update(reply.google);
+  }
   return (
     <div>
       <p className="small">
         {kind === "gmail"
-          ? "Read message headers to find application events for your review."
-          : "Read free/busy windows for the calendars you choose."}
+          ? "Review application emails and optionally learn your writing style from sent mail."
+          : "Find interview times using your free/busy availability."}
       </p>
       <div className="inline-actions">
         <button
-          className="button secondary"
-          onClick={() => setOpen((current) => !current)}
+          className="button primary"
+          onClick={() =>
+            void connectFrom(
+              publisher ? "connectPublisherGoogle" : "connectGoogleFile",
+            )
+          }
         >
-          {connected ? "Reconnect" : "Connect Google"}
-        </button>
-        <button
-          className="button secondary"
-          onClick={async () => {
-            const reply = await send({ type: "connectGoogleFile", kind });
-            if (reply?.google) update(reply.google);
-          }}
-        >
-          Use OAuth client file
+          {publisher
+            ? connected
+              ? "Reconnect Google"
+              : "Connect Google"
+            : "Choose OAuth client file"}
         </button>
         {connected && (
           <button
             className="button secondary"
             onClick={async () => {
               const response = await send({ type: "googleDisconnect", kind });
-              if (response?.google) {
-                update(response.google);
-                setOpen(false);
-              }
+              if (response?.google) update(response.google);
             }}
           >
             Disconnect locally
           </button>
         )}
       </div>
-      {open && (
+      {!publisher && (
+        <p className="small">
+          Use a Desktop app client from your Google Cloud project.
+        </p>
+      )}
+      <details className="separated">
+        <summary>
+          {publisher
+            ? "Use your own OAuth client"
+            : "Enter OAuth details manually"}
+        </summary>
+        {publisher && (
+          <button
+            className="button secondary"
+            onClick={() => void connectFrom("connectGoogleFile")}
+          >
+            Choose OAuth client file
+          </button>
+        )}
         <form
-          className="separated"
           onSubmit={submit(async (data) => {
             const result = await send({
               type: "googleConnect",
@@ -105,10 +129,7 @@ function GoogleConnection({
                 secret: value(data, "secret"),
               },
             });
-            if (result?.google) {
-              update(result.google);
-              setOpen(false);
-            }
+            if (result?.google) update(result.google);
           })}
         >
           <label>
@@ -136,7 +157,7 @@ function GoogleConnection({
           </p>
           <button className="button primary">Continue to Google</button>
         </form>
-      )}
+      </details>
       {connected && <p className="small">Connection saved on this Mac.</p>}
     </div>
   );

@@ -81,6 +81,7 @@ button:disabled {
   -webkit-app-region: drag;
 }
 .brand {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 11px;
@@ -131,9 +132,11 @@ nav {
 }
 .nav-arrow {
   margin-left: auto;
+  flex-shrink: 0;
 }
 .sidebar-bottom {
   margin-top: auto;
+  flex-shrink: 0;
   display: grid;
   gap: 6px;
 }
@@ -146,9 +149,6 @@ nav {
   border-bottom: 1px solid var(--line);
   color: var(--accent-text);
   font-size: 12px;
-}
-.theme {
-  font-size: 13px;
 }
 main {
   min-width: 0;
@@ -451,7 +451,11 @@ input {
 }
 @media (max-width: 1000px) {
   .shell {
-    grid-template-columns: 164px minmax(0, 1fr);
+    grid-template-columns: 188px minmax(0, 1fr);
+  }
+  .nav {
+    gap: 8px;
+    padding-inline: 8px;
   }
   .content {
     padding: 30px 22px;
@@ -467,11 +471,31 @@ input {
   }
 }
 
-.sidebar {
+.sidebar-navigation {
+  min-height: 0;
   overflow-y: auto;
 }
 .sidebar .nav-label {
   margin-top: 23px;
+}
+@media (max-height: 735px) {
+  .sidebar-navigation nav {
+    gap: 2px;
+  }
+  .sidebar-navigation .nav {
+    min-height: 34px;
+    padding-block: 6px;
+  }
+  .sidebar .nav-label {
+    margin-top: 15px;
+  }
+  .sidebar-bottom {
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+  .sidebar-bottom .privacy {
+    display: none;
+  }
 }
 .career-forms {
   min-width: 0;
@@ -656,4 +680,119 @@ summary {
   margin: 12px 0;
   object-fit: contain;
   border-radius: 10px;
+}
+
+.appearance {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  margin: 3px 8px 0;
+}
+.appearance select {
+  width: auto;
+  min-width: 72px;
+  padding: 5px 6px;
+}
+.appearance label {
+  margin: 0;
+}
+.onboarding {
+  max-width: 650px;
+  margin: 10px auto 0;
+}
+.onboarding-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0 0 15px;
+  list-style: none;
+  gap: 8px;
+}
+.onboarding-steps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 2px solid var(--line);
+  padding: 9px 3px 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.onboarding-steps li[aria-current] {
+  color: var(--accent-text);
+  border-color: var(--accent);
+  font-weight: 700;
+}
+.onboarding-step-number,
+.onboarding-icon {
+  display: grid;
+  place-items: center;
+  color: var(--accent-text);
+  background: var(--accent-surface);
+}
+.onboarding-step-number {
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+.onboarding-card {
+  padding: clamp(20px, 3.5vw, 40px);
+}
+.onboarding-card h1 {
+  margin: 14px 0 8px;
+  font-size: clamp(30px, 3.5vw, 44px);
+}
+.onboarding-card h1:focus {
+  outline: none;
+}
+.onboarding-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+.onboarding-note {
+  margin-bottom: 21px;
+  color: var(--sub);
+  line-height: 1.55;
+}
+.onboarding-card form {
+  max-width: 420px;
+}
+.onboarding-card input:not([type="checkbox"]) {
+  min-height: 37px;
+}
+.onboarding-saved {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 12px;
+  color: var(--accent-text);
+}
+.onboarding-saved svg {
+  flex-shrink: 0;
+}
+.onboarding-saved span {
+  overflow-wrap: anywhere;
+}
+.onboarding-actions,
+.onboarding-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.onboarding-actions {
+  margin-top: 17px;
+}
+.onboarding-actions .button {
+  min-height: 37px;
+}
+.onboarding-run-note {
+  margin-top: 8px;
+}
+.onboarding-footer {
+  margin-top: 12px;
+}
+.onboarding-exit {
+  margin-left: auto;
 }

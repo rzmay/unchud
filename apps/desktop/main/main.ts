@@ -1,4 +1,12 @@
-import { app, BrowserWindow, dialog, ipcMain, session, shell } from "electron";
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  nativeTheme,
+  session,
+  shell,
+} from "electron";
 import { copyFile, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -37,6 +45,11 @@ if (!gotLock) app.quit();
 const root = app.getAppPath();
 const rendererFile = join(root, "dist/renderer/index.html");
 const rendererUrl = pathToFileURL(rendererFile).href;
+const publisherGoogle = app.isPackaged
+  ? readOAuthClient(
+      join(process.resourcesPath, "google-desktop-client.json"),
+    ).catch(() => undefined)
+  : Promise.resolve(undefined);
 let manager: RuntimeManager;
 let career: CareerService | undefined;
 let window: BrowserWindow | null = null;
@@ -55,7 +68,7 @@ function openWindow() {
     minHeight: 650,
     show: false,
     title: "Unchud",
-    backgroundColor: "#151524",
+    backgroundColor: nativeTheme.shouldUseDarkColors ? "#151524" : "#f5f4fa",
     titleBarStyle: "hiddenInset",
     trafficLightPosition: { x: 20, y: 20 },
     webPreferences: {
@@ -337,6 +350,25 @@ if (gotLock) {
           };
         try {
           const value = parsed.data;
+          if (value.type === "googleStatus") {
+            const reply = await career.handle(value);
+            return reply.ok
+              ? { ...reply, publisherGoogle: Boolean(await publisherGoogle) }
+              : reply;
+          }
+          if (value.type === "connectPublisherGoogle") {
+            const client = await publisherGoogle;
+            if (!client)
+              return {
+                ok: false,
+                message: "This build has no publisher-provided Google client.",
+              };
+            return await career.handle({
+              type: "googleConnect",
+              kind: value.kind,
+              client,
+            });
+          }
           if (value.type === "connectGoogleFile") {
             const chosen = await dialog.showOpenDialog(window, {
               properties: ["openFile"],

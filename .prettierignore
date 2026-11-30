@@ -18,3 +18,4 @@ playwright-report
 
 .local
 /google_client_secret.json
+/client_secret*.json

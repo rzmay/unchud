@@ -14,12 +14,14 @@ import { KnowledgeView } from "./career/knowledge.js";
 import { Integrations } from "./career/integrations.js";
 import { Skills } from "./career/skills.js";
 import { Resumes } from "./career/resumes.js";
+import { Onboarding } from "./career/onboarding.js";
 declare global {
   interface Window {
     unchudCareer: CareerBridge;
   }
 }
 export type CareerView =
+  | "welcome"
   | "campaigns"
   | "profile"
   | "applications"
@@ -30,6 +32,7 @@ export type CareerView =
   | "portfolio";
 
 export const careerTitles: Record<CareerView, string> = {
+  welcome: "Get started",
   campaigns: "Campaigns",
   profile: "Applicant profile",
   applications: "Applications",
@@ -39,7 +42,7 @@ export const careerTitles: Record<CareerView, string> = {
   integrations: "Integrations",
   portfolio: "Portfolio",
 };
-const subtitles: Record<CareerView, string> = {
+const subtitles: Record<Exclude<CareerView, "welcome">, string> = {
   portfolio:
     "Build a source of truth for your experience, projects, and accomplishments.",
   integrations:
@@ -58,7 +61,13 @@ const subtitles: Record<CareerView, string> = {
     "Store copies of your original resumes and add job-specific notes without changing the files.",
 };
 
-export function Career({ view }: { view: CareerView }) {
+export function Career({
+  view,
+  navigate,
+}: {
+  view: CareerView;
+  navigate: (view: CareerView | "setup") => void;
+}) {
   const [state, setState] = useState<CareerState>();
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState<CareerRequest["type"]>();
@@ -99,10 +108,12 @@ export function Career({ view }: { view: CareerView }) {
 
   return (
     <>
-      <div className="intro">
-        <h1>{careerTitles[view]}</h1>
-        <p>{subtitles[view]}</p>
-      </div>
+      {view !== "welcome" && (
+        <div className="intro">
+          <h1>{careerTitles[view]}</h1>
+          <p>{subtitles[view]}</p>
+        </div>
+      )}
       {notice && (
         <div className="callout" role="alert">
           <CircleAlert size={18} />
@@ -130,6 +141,9 @@ export function Career({ view }: { view: CareerView }) {
       )}
       {state && (
         <fieldset disabled={!!busy} className="career-forms">
+          {view === "welcome" && (
+            <Onboarding state={state} send={send} navigate={navigate} />
+          )}
           {view === "campaigns" && <Campaigns state={state} send={send} />}
           {view === "profile" && <Profile state={state} send={send} />}
           {view === "portfolio" && <Portfolio state={state} send={send} />}

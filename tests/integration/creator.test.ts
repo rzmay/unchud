@@ -9,12 +9,15 @@ import {
   masterMarkdown,
   styleSample,
 } from "../../packages/career/src/portfolio.js";
-import { ProfileBuilder } from "../../packages/career/src/profile-builder.js";
 import {
   ResumePipeline,
   type ResumeRequest,
 } from "../../packages/career/src/resume-render.js";
-import type { LocalInference } from "../../packages/career/src/service.js";
+import {
+  CareerService,
+  type LocalInference,
+} from "../../packages/career/src/service.js";
+import { SkillService } from "../../packages/career/src/skill-service.js";
 import {
   GoogleIntegration,
   type GoogleVault,
@@ -92,13 +95,24 @@ it("learns reusable traits locally from sanitized emails and posts, then shares 
   };
   try {
     store.savePortfolio(portfolio, "");
-    const builder = new ProfileBuilder(store, inference);
-    const learned = await builder.learn(
-      ["I built the first preview and shared it with the team."],
-      [
-        "Thanks for the helpful feedback. Email me at person@example.com.\n> Private reply",
-      ],
+    const service = new CareerService(
+      store,
+      new SkillService(store),
+      inference,
     );
+    const result = await service.handle({
+      type: "learnWriting",
+      posts: ["I built the first preview and shared it with the team."],
+      sentSample:
+        "Thanks for the helpful feedback. Email me at person@example.com.\n> Private reply",
+      useSent: false,
+    });
+    if (!result.ok || !result.writingPreview)
+      throw new Error("Expected a preview of learned traits.");
+    const { updatedAt, emailCount, postCount, ...style } =
+      result.writingPreview;
+    expect(updatedAt).toBeTruthy();
+    expect({ emailCount, postCount }).toEqual({ emailCount: 1, postCount: 1 });
     expect(
       styleSample(
         "Example conversation.\nOn Monday afternoon Sam wrote:\nPrior reply.",
@@ -107,8 +121,11 @@ it("learns reusable traits locally from sanitized emails and posts, then shares 
     expect(promptLog[0]).not.toContain("person@example.com");
     expect(promptLog[0]).not.toContain("Private reply");
     expect(store.writingProfile()).toBeNull();
-    store.saveWritingProfile(learned);
-    await builder.draft({ platform: "github", objective: "", useStyle: true });
+    await service.handle({ type: "saveWriting", style, emailCount, postCount });
+    await service.handle({
+      type: "draftProfile",
+      options: { platform: "github", objective: "", useStyle: true },
+    });
     expect(promptLog[1]).toContain("Reflective");
     expect(promptLog[1]).not.toContain("Thanks for the helpful feedback");
   } finally {

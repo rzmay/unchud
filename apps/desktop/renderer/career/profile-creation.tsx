@@ -235,6 +235,7 @@ function WritingStyle({
           const response = await send({
             type: "learnWriting",
             posts,
+            sentSample: value(data, "sentSample").trim() || undefined,
             useSent: data.has("sent"),
           });
           if (response?.writingPreview) setPreview(response.writingPreview);
@@ -248,10 +249,17 @@ function WritingStyle({
             placeholder="Paste posts you wrote. Separate them with a blank line."
           />
         </label>
-        <label className="check-label">
-          <input name="sent" type="checkbox" /> Also analyze up to eight recent
-          sent Gmail messages
-        </label>
+        <details className="form-group">
+          <summary>Add a sent email sample</summary>
+          <label>
+            Email you wrote
+            <textarea name="sentSample" maxLength={3000} />
+          </label>
+          <label className="check-label">
+            <input name="sent" type="checkbox" /> Also analyze up to eight
+            recent sent Gmail messages
+          </label>
+        </details>
         <p className="small">
           Analysis happens on this Mac. Only the traits you choose to save are
           retained.

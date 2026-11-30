@@ -21,11 +21,10 @@ import {
   HardDrive,
   Layers3,
   Loader2,
-  Moon,
   RefreshCw,
   Settings2,
   ShieldCheck,
-  Sun,
+  Compass,
   Terminal,
   Trash2,
 } from "lucide-react";
@@ -39,6 +38,7 @@ import { GiB, presets } from "../../../packages/runtime/src/models.js";
 import "./styles.css";
 import { BrandParticles } from "./brand/particles.js";
 import { Career, careerTitles, type CareerView } from "./career.js";
+import { gettingStartedFinished } from "./career/onboarding.js";
 
 declare global {
   interface Window {
@@ -49,10 +49,15 @@ declare global {
 const size = (bytes: number) => `${(bytes / 1_000_000_000).toFixed(1)} GB`;
 const timestamp = (date: string) => new Date(date).toLocaleString();
 type View = "setup" | "models" | "diagnostics" | CareerView;
+const appearances = ["system", "light", "dark"] as const;
+type Appearance = (typeof appearances)[number];
+const systemDark = matchMedia("(prefers-color-scheme: dark)");
 
 function App() {
   const [snapshot, setSnapshot] = useState<Snapshot>();
-  const [view, setView] = useState<View>("setup");
+  const [view, setView] = useState<View>(() =>
+    gettingStartedFinished() ? "campaigns" : "welcome",
+  );
   const [busy, setBusy] = useState<Request["type"] | null>(null);
   const [progress, setProgress] = useState<Progress>();
   const [notice, setNotice] = useState("");
@@ -62,11 +67,13 @@ function App() {
   useEffect(() => {
     localStorage.setItem("brand-effects", effects ? "on" : "off");
   }, [effects]);
-  const [theme, setTheme] = useState(
-    () =>
-      localStorage.getItem("theme") ??
-      (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"),
-  );
+  const [appearance, setAppearance] = useState<Appearance>(() => {
+    const saved = localStorage.getItem("appearance");
+    return appearances.find((option) => option === saved) ?? "system";
+  });
+  const [dark, setDark] = useState(systemDark.matches);
+  const theme =
+    appearance === "system" ? (dark ? "dark" : "light") : appearance;
   const running = useRef(false);
 
   async function invoke(request: Request) {
@@ -105,8 +112,16 @@ function App() {
   }, []);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    localStorage.setItem("theme", theme);
   }, [theme]);
+  useEffect(() => {
+    localStorage.setItem("appearance", appearance);
+  }, [appearance]);
+  useEffect(() => {
+    const update = () => setDark(systemDark.matches);
+    systemDark.addEventListener("change", update);
+    update();
+    return () => systemDark.removeEventListener("change", update);
+  }, []);
 
   const ready = snapshot?.dependencies.some(
     (dep) => dep.id === "ollama" && dep.state === "running",
@@ -129,6 +144,7 @@ function App() {
     ...careerTitles,
   };
   const careerNav = [
+    { id: "welcome", name: "Get started", Icon: Compass },
     { id: "campaigns", name: "Campaigns", Icon: BriefcaseBusiness },
     { id: "profile", name: "Applicant profile", Icon: UserRound },
     { id: "applications", name: "Applications", Icon: FolderOpen },
@@ -152,48 +168,64 @@ function App() {
           <img className="mark" src="./brand/unchud.png" alt="" />
           <span>Unchud</span>
         </div>
-        <p className="nav-label">Career</p>
-        <nav aria-label="Career navigation">
-          {careerNav.map(({ id, name, Icon }) => (
-            <button
-              key={id}
-              className={id === view ? "nav active" : "nav"}
-              aria-current={id === view ? "page" : undefined}
-              onClick={() => setView(id)}
-            >
-              <Icon size={17} />
-              {name}
-              {id === view && <ChevronRight className="nav-arrow" size={14} />}
-            </button>
-          ))}
-        </nav>
-        <p className="nav-label">Runtime</p>
-        <nav aria-label="Main navigation">
-          {nav.map(({ id, name, Icon }) => (
-            <button
-              key={id}
-              className={id === view ? "nav active" : "nav"}
-              aria-current={id === view ? "page" : undefined}
-              onClick={() => setView(id)}
-            >
-              <Icon size={17} />
-              {name}
-              {id === view && <ChevronRight className="nav-arrow" size={14} />}
-            </button>
-          ))}
-        </nav>
+        <div className="sidebar-navigation">
+          <p className="nav-label">Career</p>
+          <nav aria-label="Career navigation">
+            {careerNav.map(({ id, name, Icon }) => (
+              <button
+                key={id}
+                className={id === view ? "nav active" : "nav"}
+                aria-current={id === view ? "page" : undefined}
+                onClick={() => setView(id)}
+              >
+                <Icon size={17} />
+                {name}
+                {id === view && (
+                  <ChevronRight className="nav-arrow" size={14} />
+                )}
+              </button>
+            ))}
+          </nav>
+          <p className="nav-label">Runtime</p>
+          <nav aria-label="Main navigation">
+            {nav.map(({ id, name, Icon }) => (
+              <button
+                key={id}
+                className={id === view ? "nav active" : "nav"}
+                aria-current={id === view ? "page" : undefined}
+                onClick={() => setView(id)}
+              >
+                <Icon size={17} />
+                {name}
+                {id === view && (
+                  <ChevronRight className="nav-arrow" size={14} />
+                )}
+              </button>
+            ))}
+          </nav>
+        </div>
         <div className="sidebar-bottom">
           <div className="privacy">
             <ShieldCheck size={16} />
             <span>Local inference</span>
           </div>
-          <button
-            className="nav theme"
-            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-          >
-            {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
-            {theme === "dark" ? "Light appearance" : "Dark appearance"}
-          </button>
+          <div className="appearance">
+            <label htmlFor="appearance">Appearance</label>
+            <select
+              id="appearance"
+              value={appearance}
+              onChange={(event) => {
+                const next = appearances.find(
+                  (option) => option === event.target.value,
+                );
+                if (next) setAppearance(next);
+              }}
+            >
+              <option value="system">System</option>
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+            </select>
+          </div>
           <label className="particle-pref">
             <input
               type="checkbox"
@@ -209,18 +241,20 @@ function App() {
           <span>
             Workspace <ChevronRight size={13} /> <strong>{titles[view]}</strong>
           </span>
-          <span className="top-status">
-            <i className={ready ? "available" : ""} />
-            {busy === "inspect"
-              ? "Checking runtime"
-              : ready
-                ? "Ollama online"
-                : "Ollama offline"}
-          </span>
+          {view !== "welcome" && (
+            <span className="top-status">
+              <i className={ready ? "available" : ""} />
+              {busy === "inspect"
+                ? "Checking runtime"
+                : ready
+                  ? "Ollama online"
+                  : "Ollama offline"}
+            </span>
+          )}
         </header>
         <div className="content">
           {careerView ? (
-            <Career key={careerView} view={careerView} />
+            <Career key={careerView} view={careerView} navigate={setView} />
           ) : (
             <>
               <div className={view === "setup" ? "intro setup-intro" : "intro"}>
