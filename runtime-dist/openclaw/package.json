@@ -1,0 +1,11 @@
+{
+  "name": "unchud-managed-openclaw",
+  "version": "0.1.0",
+  "private": true,
+  "dependencies": {
+    "openclaw": "2026.11.11"
+  },
+  "allowScripts": {
+    "openclaw": true
+  }
+}

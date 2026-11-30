@@ -1,0 +1,49 @@
+[
+  {
+    "repository": "anthropics/skills",
+    "revision": "e4bb5d960d87126ff3b3a8af1a104b7db67560ba",
+    "paths": [
+      "skills/frontend-design",
+      "skills/webapp-testing",
+      "skills/pdf",
+      "skills/docx"
+    ],
+    "usage": "Interface review, browser verification, PDF processing, and DOCX processing"
+  },
+  {
+    "repository": "openai/skills",
+    "revision": "49f948faa9258a0c61caceaf225e179651397431",
+    "paths": [
+      "skills/.curated/playwright-interactive",
+      "skills/.curated/security-best-practices"
+    ],
+    "usage": "Live desktop verification and security review"
+  },
+  {
+    "repository": "obra/superpowers",
+    "revision": "22f0b463e7a5e579904dd6211a520321035526f7",
+    "paths": [
+      "skills/systematic-debugging",
+      "skills/verification-before-completion"
+    ],
+    "usage": "Reproduction, root cause analysis, and completion evidence"
+  },
+  {
+    "repository": "JuliusBrussee/caveman",
+    "revision": "35c0b3066f039a5e49f07faec2585270da15e37f",
+    "paths": ["skills/caveman"],
+    "usage": "Concise internal work. Apply repository and conversation writing conventions to deliverables"
+  },
+  {
+    "repository": "DietrichGebert/ponytail",
+    "revision": "ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10",
+    "paths": ["skills/ponytail"],
+    "usage": "Reuse existing operations and prefer simple, maintainable implementations"
+  },
+  {
+    "repository": "Noisemaker111/reduce-tokens",
+    "revision": "2e14f280509870a7099f2e4831526d78b4cadbcc",
+    "paths": ["skills/reduce-tokens"],
+    "usage": "Targeted file reads and reduced context overhead"
+  }
+]

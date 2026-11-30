@@ -1,0 +1,117 @@
+import { createHash, randomUUID } from "node:crypto";
+import { constants } from "node:fs";
+import { mkdir, open, rename, rm, writeFile } from "node:fs/promises";
+import { basename, extname, join } from "node:path";
+import type { CareerStore } from "./store.js";
+
+export const resumeFormats = [".pdf", ".docx", ".txt", ".md", ".tex"] as const;
+export type ResumeFormat = (typeof resumeFormats)[number];
+export type Resume = {
+  id: string;
+  name: string;
+  format: ResumeFormat;
+  digest: string;
+  bytes: number;
+  importedAt: string;
+  notes: string;
+};
+
+const maxFileSize = 12_000_000;
+export class ResumeLibrary {
+  constructor(
+    readonly store: CareerStore,
+    readonly directory: string,
+  ) {}
+  list(): Resume[] {
+    return this.store.db
+      .prepare("SELECT data FROM resumes ORDER BY rowid DESC")
+      .all()
+      .map(({ data }) => JSON.parse(String(data)) as Resume);
+  }
+
+  async importOriginal(source: string) {
+    const name = basename(source);
+    const format = resumeFormats.find(
+      (extension) => extension === extname(name).toLowerCase(),
+    );
+    if (!format)
+      throw new Error("Choose a PDF, DOCX, TXT, Markdown, or LaTeX resume.");
+    const from = await open(source, constants.O_RDONLY | constants.O_NOFOLLOW);
+    let data: Buffer;
+    try {
+      const stat = await from.stat();
+      if (!stat.isFile() || stat.size < 1 || stat.size > maxFileSize)
+        throw new Error("Choose a regular resume file up to 12 MB.");
+      const buffer = Buffer.alloc(stat.size + 1);
+      const { bytesRead } = await from.read(buffer, 0, buffer.length, 0);
+      if (bytesRead !== stat.size)
+        throw new Error("The resume changed during import. Try again.");
+      data = buffer.subarray(0, bytesRead);
+    } finally {
+      await from.close();
+    }
+    if (
+      format === ".pdf" &&
+      !data.subarray(0, 8).toString("ascii").startsWith("%PDF-")
+    )
+      throw new Error("This file does not have a PDF header.");
+    if (
+      format === ".docx" &&
+      !data.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]))
+    )
+      throw new Error("This file does not have a DOCX container header.");
+    const digest = createHash("sha256").update(data).digest("hex");
+    const previous = this.list().find((item) => item.digest === digest);
+    if (previous) return previous;
+    const resume = {
+      id: randomUUID(),
+      name,
+      format,
+      digest,
+      bytes: data.length,
+      notes: "",
+      importedAt: new Date().toISOString(),
+    };
+    await mkdir(this.directory, { recursive: true, mode: 0o700 });
+    const path = this.path(resume);
+    await writeFile(path, data, { mode: 0o600, flag: "wx" });
+    try {
+      this.store.db
+        .prepare("INSERT INTO resumes VALUES(?, ?, ?)")
+        .run(resume.id, digest, JSON.stringify(resume));
+    } catch (error) {
+      await rm(path, { force: true });
+      const concurrent = this.list().find((item) => item.digest === digest);
+      if (concurrent) return concurrent;
+      throw error;
+    }
+    return resume;
+  }
+
+  setNotes(id: string, notes: string) {
+    const resume = this.list().find((item) => item.id === id);
+    if (!resume) throw new Error("This resume no longer exists.");
+    this.store.db
+      .prepare("UPDATE resumes SET data=? WHERE id=?")
+      .run(JSON.stringify({ ...resume, notes }), id);
+  }
+
+  async remove(id: string) {
+    const resume = this.list().find((item) => item.id === id);
+    if (!resume) throw new Error("This resume no longer exists.");
+    const path = this.path(resume);
+    const staged = path + ".deleted";
+    await rename(path, staged);
+    try {
+      this.store.db.prepare("DELETE FROM resumes WHERE id=?").run(id);
+    } catch (error) {
+      await rename(staged, path);
+      throw error;
+    }
+    await rm(staged, { force: true });
+  }
+
+  private path(resume: Resume) {
+    return join(this.directory, resume.id + resume.format);
+  }
+}

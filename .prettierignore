@@ -1,0 +1,17 @@
+package-lock.json
+node_modules
+dist
+release
+test-results
+playwright-report
+.agents/skills/frontend-design
+.agents/skills/webapp-testing
+.agents/skills/pdf
+.agents/skills/docx
+.agents/skills/playwright-interactive
+.agents/skills/security-best-practices
+.agents/skills/systematic-debugging
+.agents/skills/verification-before-completion
+.agents/skills/caveman
+.agents/skills/ponytail
+.agents/skills/reduce-tokens
