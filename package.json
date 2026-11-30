@@ -21,6 +21,7 @@
     "dev": "npm run build && env -u ELECTRON_RUN_AS_NODE electron .",
     "build": "tsc -p tsconfig.node.json && vite build",
     "build:web": "npm run build --workspace @unchud/web",
+    "web:dev": "npm run dev --workspace @unchud/web",
     "package": "npm run build && node scripts/package.mjs",
     "lint": "eslint .",
     "format": "prettier --write .",

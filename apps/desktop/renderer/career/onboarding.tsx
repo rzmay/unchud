@@ -11,7 +11,13 @@ import {
 import { defaultFilters } from "../../../../packages/career/src/campaigns.js";
 import type { CareerState } from "../../../../packages/career/src/contracts.js";
 import type { CareerView } from "../career.js";
-import { split, submit, value, type Send } from "./forms.js";
+import {
+  ResearchBrief,
+  linksInBrief,
+  split,
+  submit,
+  type Send,
+} from "./forms.js";
 
 const progressKey = "getting-started";
 const steps = [
@@ -33,7 +39,7 @@ const steps = [
     id: "run",
     label: "First run",
     heading: "Set up your first run",
-    description: "Give your search a name and choose the roles you want.",
+    description: "Tell Unchud what you want in your own words.",
     Icon: Search,
   },
 ] as const;
@@ -56,13 +62,19 @@ export function Onboarding({
     const saved = localStorage.getItem(progressKey);
     return (
       steps.find(({ id }) => id === saved)?.id ??
-      (saved === "done" || state.runs.length ? "done" : "resume")
+      (saved === "done" || state.campaigns.length || state.runs.length
+        ? "done"
+        : "resume")
     );
   });
   const [profile, setProfile] = useState("");
   const [results, setResults] = useState<number>();
+  const [brief, setBrief] = useState("");
+  const [roles, setRoles] = useState("");
   const [boardOpen, setBoardOpen] = useState(false);
   const [board, setBoard] = useState("");
+  const urls = linksInBrief(brief);
+  const searchNow = boardOpen || urls.length > 0;
   const headingRef = useRef<HTMLHeadingElement>(null);
   const index = steps.findIndex(({ id }) => id === step);
   const current = steps[index];
@@ -90,7 +102,9 @@ export function Onboarding({
               ? `Your first search found ${results} ${results === 1 ? "listing" : "listings"}.`
               : state.runs.length
                 ? "Your run history is available in Campaigns."
-                : "Open Campaigns when you’re ready to set up a search."}
+                : state.campaigns.length
+                  ? "Your search brief is saved in Campaigns."
+                  : "Open Campaigns when you’re ready to set up a search."}
           </p>
           <div className="onboarding-actions">
             <button
@@ -237,79 +251,78 @@ export function Onboarding({
 
         {step === "run" && (
           <form
-            onSubmit={submit(async (data) => {
-              const reply = await send({
-                type: "startCampaign",
-                campaign: {
-                  name: value(data, "name"),
-                  filters: {
-                    ...defaultFilters,
-                    roles: split(value(data, "roles")),
-                  },
-                },
-                ...(boardOpen && { board: board.trim() }),
-              });
-              if (reply?.run) {
-                setResults(reply.run.search?.total);
+            onSubmit={submit(async () => {
+              if (!brief.trim() && !roles.trim()) return;
+              const campaign = {
+                filters: { ...defaultFilters, roles: split(roles) },
+                researchPrompt: brief,
+              };
+              const reply = searchNow
+                ? await send({
+                    type: "startCampaign",
+                    campaign,
+                    preserve: [],
+                    ...(boardOpen ? { board: board.trim() } : { urls }),
+                  })
+                : await send({ type: "saveCampaign", campaign, preserve: [] });
+              if (reply?.campaign) {
+                setResults(reply.run?.search?.total);
                 setStep("done");
               }
             })}
           >
-            <label>
-              Campaign name
-              <input
-                name="name"
-                defaultValue="My job search"
-                maxLength={160}
-                required
-              />
-            </label>
-            <label>
-              Desired roles
-              <input
-                name="roles"
-                placeholder="Data analyst, Business analyst"
-                maxLength={1000}
-                required
-              />
-            </label>
-            <label className="check-label">
-              <input
-                type="checkbox"
-                checked={boardOpen}
-                onChange={(event) => setBoardOpen(event.target.checked)}
-              />
-              Search a Greenhouse job board now
-            </label>
-            {boardOpen && (
-              <>
-                <label>
-                  Board name from the Greenhouse URL
-                  <input
-                    value={board}
-                    onChange={(event) => setBoard(event.target.value)}
-                    placeholder="company-name"
-                    pattern="[A-Za-z0-9_\\-]{1,80}"
-                    maxLength={80}
-                    required
-                  />
-                </label>
-                <p className="small">
-                  Only the board name is sent to Greenhouse.
-                </p>
-              </>
-            )}
+            <ResearchBrief value={brief} onChange={setBrief} />
+            <p className="small">
+              If you already know a company or careers page you want to search,
+              paste its public link in your brief.
+            </p>
             <div className="onboarding-actions">
-              <button className="button primary">
-                {boardOpen ? "Search and save run" : "Save run setup"}{" "}
+              <button
+                className="button primary"
+                disabled={!brief.trim() && !roles.trim()}
+              >
+                {searchNow ? "Start search" : "Save search brief"}{" "}
                 <ArrowRight size={16} />
               </button>
             </div>
-            {!boardOpen && (
-              <p className="small onboarding-run-note">
-                You can search for jobs later from Campaigns.
-              </p>
-            )}
+            <details className="form-group onboarding-options">
+              <summary>Optional criteria and sources</summary>
+              <label>
+                Desired roles
+                <input
+                  value={roles}
+                  onChange={(event) => setRoles(event.target.value)}
+                  placeholder="Data analyst, Business analyst"
+                  maxLength={1000}
+                />
+              </label>
+              <label className="check-label">
+                <input
+                  type="checkbox"
+                  checked={boardOpen}
+                  onChange={(event) => setBoardOpen(event.target.checked)}
+                />
+                Search a Greenhouse job board now
+              </label>
+              {boardOpen && (
+                <>
+                  <label>
+                    Board name from the Greenhouse URL
+                    <input
+                      value={board}
+                      onChange={(event) => setBoard(event.target.value)}
+                      placeholder="company-name"
+                      pattern={"[A-Za-z0-9_\\-]{1,80}"}
+                      maxLength={80}
+                      required
+                    />
+                  </label>
+                  <p className="small">
+                    Only the board name is sent to Greenhouse.
+                  </p>
+                </>
+              )}
+            </details>
           </form>
         )}
       </div>

@@ -20,10 +20,18 @@ SQLite owns career data. Electron main opens one connection and validates every 
 | Background synchronization | Durable due task + previously authorized source → retrieval or campaign run                    | Use a persistent worker and single-writer boundaries before recurrent external actions                                            |
 | Skill management           | Reviewed instructions + source/revision metadata → enabled task-scoped revision                | Only instructions supported in this phase. The resolver picks applicable capabilities before task start                           |
 
-Local inference uses the same runtime service as the benchmark. Campaign interpretation receives explicit user text and the current filters. It returns a validated proposed patch. The editor presents the effective state before the user saves a campaign or freezes a run snapshot. A run snapshot must remain immutable if the saved campaign changes later.
+Local inference uses the same runtime service as the benchmark. Campaign interpretation receives explicit user text and the current filters. It returns a validated proposed patch. New campaigns can generate a short name and fill empty criteria from the brief on save, while retaining values the user already chose. Searches save a separate automatic run name alongside their results. The app uses a name derived from the brief or criteria when local inference is unavailable. A run snapshot must remain immutable if the saved campaign changes later.
 
 ## Implementation decisions
 
 The existing checkout had no application database. The first career persistence layer uses Electron's bundled Node SQLite API, transactional migrations, and one main-process connection. This keeps the runtime portable between development and packaged Electron without a separate native module. The worker boundary should take ownership of recurring work before enabling concurrent background writes.
 
 Career operations currently share one structured-inference entry point in RuntimeManager. It rejects unavailable or changed model digests, and it uses a single request budget with a bounded local retry for malformed output. External tasks such as public board reads, Google account authorization, and skill downloads use dedicated request adapters. They do not pass their credentials to the inference service.
+
+## Profile sources, job search, and application history
+
+Professional profile sources continue to use their own recognition, ownership confirmation, and refresh rules. A campaign stores reusable criteria and a research brief. A run stores the exact criteria and brief used alongside its search results.
+
+Greenhouse and public website discovery both produce a normalized job listing before the same eligibility, history reconciliation, and ranking logic. Website discovery accepts user-provided public HTTPS links, reads JobPosting JSON-LD, and follows a bounded set of same-origin careers links. The DNS-pinned public fetch sends the URL to the site. The brief and criteria are used by local inference to prioritize eligible results. Model suggestions and website content cannot override deterministic exclusions. The listing URL and discovery page are stored separately. The user explicitly opens a listing to continue applying in their browser.
+
+Manual imports and reviewed Gmail headers feed the same application history independently of the job discovery source. A missing email does not change application status. OpenClaw browsing across unknown sites, structured extraction from unmarked pages, generic form autofill with approval, persistent account authentication, and mailbox synchronization remain open. [Implementation status](implementation-status.md)

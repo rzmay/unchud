@@ -1,4 +1,3 @@
-import { Portfolio } from "./career/portfolio.js";
 import { useEffect, useRef, useState } from "react";
 import { CircleAlert, Loader2 } from "lucide-react";
 import type {
@@ -10,10 +9,10 @@ import type { Send } from "./career/forms.js";
 import { Campaigns } from "./career/campaigns.js";
 import { Profile } from "./career/profile.js";
 import { Applications } from "./career/applications.js";
-import { KnowledgeView } from "./career/knowledge.js";
 import { Integrations } from "./career/integrations.js";
 import { Skills } from "./career/skills.js";
 import { Resumes } from "./career/resumes.js";
+import type { SettingsSection } from "./settings.js";
 import { Onboarding } from "./career/onboarding.js";
 declare global {
   interface Window {
@@ -25,36 +24,28 @@ export type CareerView =
   | "campaigns"
   | "profile"
   | "applications"
-  | "knowledge"
   | "skills"
   | "resumes"
-  | "integrations"
-  | "portfolio";
+  | "integrations";
 
 export const careerTitles: Record<CareerView, string> = {
   welcome: "Get started",
   campaigns: "Campaigns",
   profile: "Applicant profile",
   applications: "Applications",
-  knowledge: "Knowledge",
   skills: "Runtime skills",
   resumes: "Resumes",
   integrations: "Integrations",
-  portfolio: "Portfolio",
 };
 const subtitles: Record<Exclude<CareerView, "welcome">, string> = {
-  portfolio:
-    "Build a source of truth for your experience, projects, and accomplishments.",
   integrations:
     "Review application messages and find interview availability through optional, read-only Google connections.",
   campaigns:
-    "Set your job search criteria. Review local prompt suggestions before saving or creating a run snapshot.",
+    "A campaign is your reusable research brief and criteria. A run records one search and its results.",
   profile:
-    "Keep verified facts, reusable answers, and professional sources together.",
+    "Keep the facts, experience, sources, and writing style you reuse across applications.",
   applications:
     "Record or import previous applications and review their status history.",
-  knowledge:
-    "Keep research and corrections on this device. Draft professional correspondence with a local model.",
   skills:
     "Review, install, and enable instructions for specific tasks. Skills receive no tools or network access.",
   resumes:
@@ -64,9 +55,15 @@ const subtitles: Record<Exclude<CareerView, "welcome">, string> = {
 export function Career({
   view,
   navigate,
+  openSettings,
+  revision,
+  embedded = false,
 }: {
   view: CareerView;
   navigate: (view: CareerView | "setup") => void;
+  openSettings: (section: SettingsSection) => void;
+  revision: number;
+  embedded?: boolean;
 }) {
   const [state, setState] = useState<CareerState>();
   const [notice, setNotice] = useState("");
@@ -94,13 +91,14 @@ export function Career({
   };
   useEffect(() => {
     if (view !== "integrations") void send({ type: "list" });
-  }, []);
+  }, [revision]);
 
   const inferring =
     busy === "interpretCampaign" ||
     busy === "draftCorrespondence" ||
     busy === "askHelper" ||
     busy === "extractProfileText" ||
+    busy === "extractResume" ||
     busy === "extractProfileSnapshot" ||
     busy === "structurePortfolio" ||
     busy === "draftProfile" ||
@@ -108,7 +106,7 @@ export function Career({
 
   return (
     <>
-      {view !== "welcome" && (
+      {view !== "welcome" && !embedded && (
         <div className="intro">
           <h1>{careerTitles[view]}</h1>
           <p>{subtitles[view]}</p>
@@ -144,15 +142,48 @@ export function Career({
           {view === "welcome" && (
             <Onboarding state={state} send={send} navigate={navigate} />
           )}
-          {view === "campaigns" && <Campaigns state={state} send={send} />}
-          {view === "profile" && <Profile state={state} send={send} />}
-          {view === "portfolio" && <Portfolio state={state} send={send} />}
-          {view === "applications" && (
-            <Applications state={state} send={send} />
+          {view === "campaigns" && (
+            <Campaigns
+              state={state}
+              send={send}
+              openRuntime={() => openSettings("runtime")}
+            />
           )}
-          {view === "knowledge" && <KnowledgeView state={state} send={send} />}
+          {view === "profile" && (
+            <Profile
+              state={state}
+              send={send}
+              openResumes={() => navigate("resumes")}
+              openAccounts={() => openSettings("permissions")}
+            />
+          )}
+          {view === "applications" && (
+            <>
+              <div className="inline-actions">
+                <button
+                  className="button secondary"
+                  onClick={() => openSettings("permissions")}
+                >
+                  Google connection settings
+                </button>
+              </div>
+              <Applications state={state} send={send} />
+            </>
+          )}
           {view === "skills" && <Skills state={state} send={send} />}
-          {view === "resumes" && <Resumes state={state} send={send} />}
+          {view === "resumes" && (
+            <>
+              <div className="inline-actions">
+                <button
+                  className="button secondary"
+                  onClick={() => openSettings("runtime")}
+                >
+                  Local AI settings
+                </button>
+              </div>
+              <Resumes state={state} send={send} />
+            </>
+          )}
         </fieldset>
       )}
     </>

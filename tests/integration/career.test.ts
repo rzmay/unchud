@@ -467,3 +467,234 @@ it("keeps extracted claims pending, requires source evidence, and deduplicates r
     store.db.close();
   }
 });
+
+it("keeps user-entered criteria and researches independent public listings using the saved brief locally", async () => {
+  const { PublicJobs } =
+    await import("../../packages/career/src/public-jobs.js");
+  const store = new CareerStore(":memory:");
+  const discovered =
+    "https://careers.fictionalworks.com/jobs/data?department=engineering";
+  const apply = "https://hiring.fictionalforms.com/opening?id=412";
+  const calls: string[] = [];
+  const prompts: string[] = [];
+  const publicJobs = new PublicJobs(async (url) => {
+    calls.push(url);
+    if (url === "https://careers.fictionalworks.com/careers")
+      return '<a href="/jobs/data?department=engineering&amp;utm_source=feed">Data roles</a><a href="https://unrelated.example.com/jobs/foo">Outside origin</a>';
+    return (
+      '<script type="application/ld+json">' +
+      JSON.stringify({
+        "@graph": [
+          {
+            "@type": ["Thing", "JobPosting"],
+            title: "Data Engineer",
+            url: apply,
+            description: "<p>Help build data quality tooling.</p>",
+            hiringOrganization: { name: "Fictional Works" },
+            jobLocationType: "TELECOMMUTE",
+            identifier: { value: 412 },
+          },
+        ],
+      }) +
+      "</script>"
+    );
+  });
+  const service = new CareerService(
+    store,
+    new SkillService(store),
+    {
+      async inferStructured(prompt, schema) {
+        prompts.push(prompt);
+        if (prompts.length === 1)
+          return schema.parse({
+            set: {
+              roles: ["Engineer"],
+              minCompensation: 95000,
+              preferredLocations: ["Toronto"],
+              currency: "CAD",
+            },
+            clear: ["roles"],
+            replaceLists: ["roles"],
+          });
+        const input = JSON.parse(prompt.split("\n").at(-1) ?? "");
+        return schema.parse({
+          preferred: [input.candidates[0].id, "unlisted-id"],
+        });
+      },
+    },
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    publicJobs,
+  );
+  try {
+    const brief = "Find teams working on data quality.";
+    const filters = { ...defaultFilters, roles: ["Data Engineer"] };
+    const interpreted = await service.handle({
+      type: "interpretCampaign",
+      filters,
+      prompt: brief,
+      preserve: ["currency"],
+    });
+    expect(interpreted).toMatchObject({
+      ok: true,
+      proposal: {
+        roles: ["Data Engineer"],
+        minCompensation: 95000,
+        preferredLocations: ["Toronto"],
+        currency: "USD",
+      },
+    });
+    const campaign = store.saveCampaign({
+      name: "Data roles",
+      filters,
+      researchPrompt: brief,
+    });
+    const result = await service.handle({
+      type: "searchPublicListings",
+      id: campaign.id,
+      filters,
+      urls: ["https://careers.fictionalworks.com/careers"],
+    });
+    expect(result).toMatchObject({
+      ok: true,
+      run: {
+        campaignId: campaign.id,
+        researchPrompt: brief,
+        search: {
+          total: 1,
+          results: [
+            {
+              source: apply,
+              discoveredOn: discovered,
+              title: "Data Engineer",
+              location: "Remote",
+              requisition: "412",
+            },
+          ],
+        },
+      },
+    });
+    expect(calls).toEqual([
+      "https://careers.fictionalworks.com/careers",
+      discovered,
+    ]);
+    expect(prompts[1]).toContain(brief);
+    expect(prompts[1]).toContain("Help build data quality tooling.");
+    expect(store.runs()[0].researchPrompt).toBe(brief);
+    await expect(
+      service.handle({
+        type: "searchPublicListings",
+        id: campaign.id,
+        filters,
+        urls: ["https://127.0.0.1/jobs/data"],
+      }),
+    ).rejects.toThrow("public HTTPS");
+  } finally {
+    store.db.close();
+  }
+});
+
+it("uses the local model to name a prompt-first campaign and its first search", async () => {
+  const store = new CareerStore(":memory:");
+  const brief =
+    "Hybrid data work for climate-focused companies with clear salary ranges.";
+  const inferred: string[] = [];
+  const jobs = new GreenhouseJobs(async () =>
+    Response.json({
+      jobs: [
+        {
+          id: 77,
+          title: "Data Engineer",
+          location: { name: "Toronto, hybrid" },
+        },
+      ],
+    }),
+  );
+  const service = new CareerService(
+    store,
+    new SkillService(store),
+    {
+      async inferStructured(prompt, schema, limits) {
+        inferred.push(prompt);
+        if (inferred.length === 1) {
+          expect(limits?.timeoutMs).toBe(15_000);
+          return schema.parse({
+            name: "Climate data roles",
+            criteria: { roles: ["Data Engineer"], workplace: ["hybrid"] },
+          });
+        }
+        if (inferred.length === 3) {
+          return schema.parse({
+            name: "Updated search",
+            criteria: {
+              preferredLocations: ["Toronto"],
+              workplace: ["remote"],
+            },
+          });
+        }
+        return schema.parse({
+          name:
+            inferred.length === 2
+              ? "First climate data search"
+              : "Toronto climate data search",
+          preferred: ["example:77"],
+        });
+      },
+    },
+    undefined,
+    jobs,
+  );
+  try {
+    const { careerRequest } =
+      await import("../../packages/career/src/contracts.js");
+    const request = careerRequest.parse({
+      type: "startCampaign",
+      campaign: {
+        filters: { ...defaultFilters, roles: ["Analytics Engineer"] },
+        researchPrompt: brief,
+      },
+      preserve: [],
+      board: "example",
+    });
+    if (request.type !== "startCampaign")
+      throw new Error("Invalid fixture request type.");
+    const result = await service.handle(request);
+    expect(result).toMatchObject({
+      ok: true,
+      campaign: {
+        name: "Climate data roles",
+        researchPrompt: brief,
+        filters: { roles: ["Analytics Engineer"], workplace: ["hybrid"] },
+      },
+      run: {
+        name: "First climate data search",
+        campaignName: "Climate data roles",
+        researchPrompt: brief,
+      },
+    });
+    expect(inferred).toHaveLength(2);
+    expect(store.runs()[0].name).toBe("First climate data search");
+    const campaign = store.campaigns()[0];
+    const rerun = await service.handle({
+      type: "searchGreenhouse",
+      board: "example",
+      id: campaign.id,
+      filters: campaign.filters,
+      researchPrompt: "Keep the existing requirements. Focus on Toronto.",
+      preserve: [],
+    });
+    expect(rerun).toMatchObject({
+      ok: true,
+      run: {
+        name: "Toronto climate data search",
+        filters: { preferredLocations: ["Toronto"], workplace: ["hybrid"] },
+      },
+    });
+    expect(store.campaigns()[0].filters.preferredLocations).toEqual([]);
+  } finally {
+    store.db.close();
+  }
+});

@@ -22,6 +22,8 @@ export type JobEvaluation = {
   location: string;
   source: string;
   requisition: string;
+  discoveredOn?: string;
+  evidence?: string;
   updatedAt: string | null;
   verdict: "eligible" | "review" | "excluded";
   score: number;
@@ -30,6 +32,7 @@ export type JobEvaluation = {
 export type JobSearch = {
   board: string;
   total: number;
+  notes?: string[];
   results: JobEvaluation[];
 };
 
@@ -91,48 +94,83 @@ export class GreenhouseJobs {
     applicantSkills: string[] = [],
   ): Promise<JobSearch> {
     const jobs = await this.list(board);
-    const seen = new Set<string>();
-    const results = jobs.flatMap((job) => {
-      const key = String(job.internal_job_id ?? job.id);
-      if (seen.has(key)) return [];
-      seen.add(key);
-      return [
-        evaluateJob(board, job, filters, history, new Date(), applicantSkills),
-      ];
-    });
-    const order = { eligible: 0, review: 1, excluded: 2 } as const;
-    results.sort(
-      (a, b) =>
-        order[a.verdict] - order[b.verdict] ||
-        b.score - a.score ||
-        a.title.localeCompare(b.title),
-    );
-    return {
-      board,
-      total: results.length,
-      results: results.slice(
-        0,
-        Math.min(Math.max(50, filters.maxApplications), 100),
-      ),
-    };
+    const listings = jobs.map((job): JobListing => ({
+      key: String(job.internal_job_id ?? job.id),
+      id: `${board}:${job.id}`,
+      employer: job.company_name ?? board,
+      title: job.title,
+      location: job.location.name,
+      source: `https://job-boards.greenhouse.io/${board}/jobs/${job.id}`,
+      requisition: String(job.requisition_id ?? ""),
+      description: job.content,
+      firstPublished: job.first_published,
+      deadline: job.application_deadline,
+      updatedAt: job.updated_at,
+    }));
+    return rankListings(board, listings, filters, history, applicantSkills);
   }
 }
 
+export type JobListing = {
+  key: string;
+  id: string;
+  employer: string;
+  title: string;
+  location: string;
+  source: string;
+  discoveredOn?: string;
+  requisition: string;
+  description?: string;
+  firstPublished?: string | null;
+  deadline?: string | null;
+  updatedAt?: string | null;
+};
+
+export const verdictOrder = { eligible: 0, review: 1, excluded: 2 } as const;
+
+export function rankListings(
+  source: string,
+  listings: JobListing[],
+  filters: Filters,
+  history: Application[],
+  applicantSkills: string[] = [],
+): JobSearch {
+  const seen = new Set<string>();
+  const now = new Date();
+  const results = listings.flatMap((listing) => {
+    if (seen.has(listing.key)) return [];
+    seen.add(listing.key);
+    return [evaluateJob(listing, filters, history, now, applicantSkills)];
+  });
+  results.sort(
+    (a, b) =>
+      verdictOrder[a.verdict] - verdictOrder[b.verdict] ||
+      b.score - a.score ||
+      a.title.localeCompare(b.title),
+  );
+  return {
+    board: source,
+    total: results.length,
+    results: results.slice(
+      0,
+      Math.min(Math.max(50, filters.maxApplications), 100),
+    ),
+  };
+}
+
 function evaluateJob(
-  board: string,
-  job: z.infer<typeof rawJob>,
+  job: JobListing,
   filters: Filters,
   history: Application[],
   now: Date,
   applicantSkills: string[],
 ): JobEvaluation {
-  const employer = job.company_name ?? board;
-  const location = job.location.name;
-  const text = `${job.title} ${job.content ?? ""}`.replace(
+  const { employer, location, requisition } = job;
+  const evidence = (job.description ?? "").replace(
     /&(?:amp;)?lt;.*?&(?:amp;)?gt;|<[^>]*>/g,
     " ",
   );
-  const requisition = String(job.requisition_id ?? "");
+  const text = `${job.title} ${evidence}`;
   const hard: string[] = [];
   const unknown: string[] = [];
   const preferred: string[] = [];
@@ -184,17 +222,17 @@ function evaluateJob(
       hard.push("Work arrangement excluded");
   }
   if (filters.maxPostingAgeDays !== null) {
-    if (!job.first_published) unknown.push("Publication date undisclosed");
+    if (!job.firstPublished) unknown.push("Publication date undisclosed");
     else if (
-      now.getTime() - Date.parse(job.first_published) >
+      now.getTime() - Date.parse(job.firstPublished) >
       filters.maxPostingAgeDays * 86_400_000
     )
       hard.push("Posting is too old");
   }
-  if (job.application_deadline) {
-    const deadline = job.application_deadline.slice(0, 10);
+  if (job.deadline) {
+    const deadline = job.deadline.slice(0, 10);
     if (
-      Date.parse(job.application_deadline) < now.getTime() ||
+      Date.parse(job.deadline) < now.getTime() ||
       (filters.deadlineFrom && deadline < filters.deadlineFrom) ||
       (filters.deadlineThrough && deadline > filters.deadlineThrough)
     )
@@ -245,13 +283,15 @@ function evaluateJob(
       preferred.push(reason);
     }
   return {
-    id: `${board}:${job.id}`,
+    id: job.id,
     employer,
     title: job.title.slice(0, 300),
     location: location.slice(0, 300),
-    source: `https://job-boards.greenhouse.io/${board}/jobs/${job.id}`,
+    source: job.source,
+    discoveredOn: job.discoveredOn,
+    evidence: evidence.trim().slice(0, 900) || undefined,
     requisition,
-    updatedAt: job.updated_at ?? null,
+    updatedAt: job.updatedAt ?? null,
     verdict: hard.length ? "excluded" : unknown.length ? "review" : "eligible",
     score,
     reasons: [...hard, ...unknown, ...preferred],

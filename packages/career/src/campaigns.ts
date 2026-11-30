@@ -95,17 +95,26 @@ export const defaultFilters: Filters = {
   allowResumeModification: false,
   resumeModificationInstructions: "",
 };
-export const campaign = z.strictObject({ name: phrase, filters });
+export const researchPrompt = z.string().trim().max(1600);
+export const campaign = z.strictObject({
+  name: phrase,
+  filters,
+  researchPrompt: researchPrompt.optional(),
+});
+export const campaignDraft = campaign.extend({ name: phrase.optional() });
+export type CampaignDraft = z.infer<typeof campaignDraft>;
 export type Campaign = z.infer<typeof campaign> & {
   id: string;
   updatedAt: string;
 };
 export type Run = {
   id: string;
+  name?: string;
   campaignId: string;
   campaignName: string;
   createdAt: string;
   filters: Filters;
+  researchPrompt?: string;
   search?: JobSearch;
 };
 

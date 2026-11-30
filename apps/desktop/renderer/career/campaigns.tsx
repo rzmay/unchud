@@ -1,11 +1,19 @@
 import { useRef, useState } from "react";
 import type { CareerState } from "../../../../packages/career/src/contracts.js";
-import { ArrowRight, Plus, Search } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import {
   defaultFilters,
   type Filters,
 } from "../../../../packages/career/src/campaigns.js";
-import { Panel, dateLabel, split, value, type Send } from "./forms.js";
+import {
+  Panel,
+  ResearchBrief,
+  dateLabel,
+  linksInBrief,
+  split,
+  value,
+  type Send,
+} from "./forms.js";
 
 type Field = {
   key: keyof Filters;
@@ -172,15 +180,23 @@ function readFilters(form: HTMLFormElement, defaults: Filters) {
   return result;
 }
 
-export function Campaigns({ state, send }: { state: CareerState; send: Send }) {
-  const [id, setId] = useState<string>();
-  const [name, setName] = useState("");
-  const [baseline, setBaseline] = useState(defaultFilters);
+export function Campaigns({
+  state,
+  send,
+  openRuntime,
+}: {
+  state: CareerState;
+  send: Send;
+  openRuntime: () => void;
+}) {
+  const initial = state.campaigns[0];
+  const [id, setId] = useState<string | undefined>(initial?.id);
+  const [baseline, setBaseline] = useState(initial?.filters ?? defaultFilters);
   const [proposal, setProposal] = useState<{
     before: Filters;
     after: Filters;
   }>();
-  const [prompt, setPrompt] = useState("");
+  const [prompt, setPrompt] = useState(initial?.researchPrompt ?? "");
   const [saved, setSaved] = useState("");
   const [prepared, setPrepared] = useState<{
     job: string;
@@ -188,6 +204,9 @@ export function Campaigns({ state, send }: { state: CareerState; send: Send }) {
     variantId?: string;
   }>();
   const [board, setBoard] = useState("");
+  const [listingURLs, setListingURLs] = useState("");
+  const [searchMethod, setSearchMethod] = useState("web");
+  const touched = useRef(new Set<keyof Filters>());
   const form = useRef<HTMLFormElement>(null);
   const [revision, setRevision] = useState(0);
   const changed = proposal
@@ -201,184 +220,284 @@ export function Campaigns({ state, send }: { state: CareerState; send: Send }) {
     : [];
   const openCampaign = (next?: (typeof state.campaigns)[number]) => {
     setId(next?.id);
-    setName(next?.name ?? "");
     setBaseline(next?.filters ?? defaultFilters);
+    setPrompt(next?.researchPrompt ?? "");
+    touched.current.clear();
     setProposal(undefined);
     setSaved("");
     setRevision((count) => count + 1);
   };
+  function currentFilters() {
+    return form.current ? readFilters(form.current, baseline) : baseline;
+  }
+  function protectedKeys(filters: Filters) {
+    return [...touched.current].filter((key) => {
+      const value = filters[key];
+      return (
+        value !== "" &&
+        value !== null &&
+        (!Array.isArray(value) || value.length > 0)
+      );
+    });
+  }
+  const publicURLs = listingURLs.trim()
+    ? [
+        ...new Set(
+          listingURLs
+            .split(/\r?\n/)
+            .map((url) => url.trim())
+            .filter(Boolean),
+        ),
+      ]
+    : linksInBrief(prompt);
+  const source =
+    searchMethod === "greenhouse"
+      ? board.trim()
+        ? { board: board.trim() }
+        : undefined
+      : publicURLs.length
+        ? { urls: publicURLs }
+        : undefined;
+
+  async function save() {
+    const filters = currentFilters();
+    const reply = await send({
+      type: "saveCampaign",
+      id,
+      campaign: { filters, researchPrompt: prompt },
+      preserve: protectedKeys(filters),
+    });
+    if (reply?.campaign) {
+      openCampaign(reply.campaign);
+      setSaved("Campaign saved.");
+    }
+  }
+
+  async function search() {
+    if (!source) return;
+    const filters = currentFilters();
+    const researchPrompt = prompt;
+    const preserve = protectedKeys(filters);
+    const reply = !id
+      ? await send({
+          type: "startCampaign",
+          campaign: { filters, researchPrompt },
+          preserve,
+          ...source,
+        })
+      : source.board !== undefined
+        ? await send({
+            type: "searchGreenhouse",
+            id,
+            filters,
+            researchPrompt,
+            board: source.board,
+            preserve,
+          })
+        : await send({
+            type: "searchPublicListings",
+            id,
+            filters,
+            researchPrompt,
+            urls: source.urls,
+            preserve,
+          });
+    if (reply?.campaign) openCampaign(reply.campaign);
+    if (reply?.run) setSaved("Search complete. See run history.");
+  }
+
   return (
     <div className="columns career-columns">
       <div className="stack">
-        <Panel title={id ? "Edit campaign" : "New campaign"}>
-          <form
-            ref={form}
-            key={revision}
-            onSubmit={async (event) => {
-              event.preventDefault();
-              const filters = readFilters(event.currentTarget, baseline);
-              const response = await send({
-                type: "saveCampaign",
-                id,
-                campaign: { name, filters },
-              });
-              if (response?.state) {
-                const campaign = id
-                  ? response.state.campaigns.find((item) => item.id === id)
-                  : response.state.campaigns[0];
-                openCampaign(campaign);
-                setSaved("Campaign saved.");
-              }
+        <Panel
+          title={
+            state.campaigns.find((campaign) => campaign.id === id)?.name ??
+            "New search"
+          }
+        >
+          <ResearchBrief
+            value={prompt}
+            onChange={(text) => {
+              setPrompt(text);
+              setProposal(undefined);
             }}
-          >
+          />
+          <div className="inline-actions">
+            <button
+              className={source ? "button secondary" : "button primary"}
+              onClick={() => void save()}
+            >
+              Save campaign
+            </button>
+            <button
+              className={source ? "button primary" : "button secondary"}
+              disabled={!source}
+              onClick={() => void search()}
+            >
+              <Search size={14} /> Start search
+            </button>
+          </div>
+          <p className="small">
+            {source
+              ? "Your brief and criteria stay on this device."
+              : "Include a public careers link in your brief or choose a source below to search now."}
+          </p>
+          {saved && (
+            <p className="small" role="status">
+              {saved}
+            </p>
+          )}
+          <details className="form-group">
+            <summary>Search source</summary>
             <label>
-              Campaign name
-              <input
-                required
-                value={name}
-                maxLength={160}
-                onChange={(event) => setName(event.target.value)}
-              />
+              Source type
+              <select
+                value={searchMethod}
+                onChange={(event) => setSearchMethod(event.target.value)}
+              >
+                <option value="web">
+                  Public listing or company careers page
+                </option>
+                <option value="greenhouse">Greenhouse job board</option>
+              </select>
             </label>
-            {fieldGroups.map(({ title, fields }, index) => (
-              <details key={title} className="form-group" open={index === 0}>
-                <summary>{title}</summary>
-                <div className="input-grid">
-                  {fields.map((field) => (
-                    <FilterField
-                      key={field.key}
-                      field={field}
-                      current={baseline[field.key]}
-                    />
-                  ))}
-                </div>
-              </details>
-            ))}
+            {searchMethod === "web" ? (
+              <label>
+                Careers page or listing URLs
+                <textarea
+                  value={listingURLs}
+                  onChange={(event) => setListingURLs(event.target.value)}
+                  placeholder="One public HTTPS link per line"
+                  maxLength={4010}
+                />
+              </label>
+            ) : (
+              <label>
+                Greenhouse board name
+                <input
+                  value={board}
+                  onChange={(event) => setBoard(event.target.value)}
+                  placeholder="company-name"
+                  maxLength={80}
+                />
+              </label>
+            )}
+          </details>
+          <details className="form-group">
+            <summary>Fine-tune criteria</summary>
             <div className="inline-actions">
-              <button className="button primary">Save campaign</button>
               <button
-                type="button"
                 className="button secondary"
-                disabled={!id}
+                disabled={!prompt.trim()}
                 onClick={async () => {
-                  if (
-                    id &&
-                    form.current &&
-                    (await send({
-                      type: "createRun",
-                      id,
-                      filters: readFilters(form.current, baseline),
-                    }))
-                  )
-                    setSaved("Run snapshot saved.");
+                  const before = currentFilters();
+                  const result = await send({
+                    type: "interpretCampaign",
+                    prompt,
+                    filters: before,
+                    preserve: protectedKeys(before),
+                  });
+                  if (result?.proposal)
+                    setProposal({ before, after: result.proposal });
                 }}
               >
-                Save run snapshot
+                Fill empty criteria
+              </button>
+              <button className="button secondary" onClick={openRuntime}>
+                Local AI settings
               </button>
             </div>
-            {saved && (
-              <p className="small" role="status">
-                {saved}
-              </p>
-            )}
-          </form>
-        </Panel>
-        <Panel title="Search a public job board">
-          <label>
-            Greenhouse board token
-            <input
-              value={board}
-              onChange={(event) => setBoard(event.target.value)}
-              placeholder="company-name"
-              maxLength={80}
-            />
-          </label>
-          <button
-            className="button secondary"
-            disabled={!id || !board.trim()}
-            onClick={async () => {
-              if (!id || !form.current) return;
-              await send({
-                type: "searchGreenhouse",
-                id,
-                board: board.trim(),
-                filters: readFilters(form.current, baseline),
-              });
-            }}
-          >
-            <Search size={14} /> Search public jobs
-          </button>
-          <p className="small">
-            The request sends the board token to Greenhouse. Results and your
-            search filters stay in Unchud.
-          </p>
-        </Panel>
-        <Panel title="Interpret search instructions">
-          <label>
-            Instructions for this search
-            <textarea
-              value={prompt}
-              maxLength={1600}
-              onChange={(event) => setPrompt(event.target.value)}
-              placeholder="Add Toronto and include hybrid roles"
-            />
-          </label>
-          <button
-            className="button secondary"
-            disabled={!prompt.trim()}
-            onClick={async () => {
-              if (!form.current) return;
-              const before = readFilters(form.current, baseline);
-              const result = await send({
-                type: "interpretCampaign",
-                prompt,
-                filters: before,
-              });
-              if (result?.proposal)
-                setProposal({ before, after: result.proposal });
-            }}
-          >
-            Preview suggested changes <ArrowRight size={14} />
-          </button>
-          {proposal && (
-            <div className="proposal">
-              <h3>Proposed changes</h3>
-              {changed.length ? (
-                <dl className="metrics">
-                  {changed.map(({ key, title }) => (
-                    <div key={key}>
-                      <dt>{title}</dt>
-                      <dd>
-                        {show(proposal.before[key])} →{" "}
-                        {show(proposal.after[key])}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              ) : (
-                <p className="small">The model suggested no changes.</p>
-              )}
-              <div className="inline-actions">
-                <button
-                  className="button primary"
-                  disabled={!changed.length}
-                  onClick={() => {
-                    setBaseline(proposal.after);
-                    setProposal(undefined);
-                    setRevision((count) => count + 1);
-                  }}
-                >
-                  Apply to editor
-                </button>
-                <button
-                  className="button secondary"
-                  onClick={() => setProposal(undefined)}
-                >
-                  Discard
-                </button>
+            {proposal && (
+              <div className="proposal">
+                <h3>Review suggested criteria</h3>
+                {changed.length ? (
+                  <dl className="metrics">
+                    {changed.map(({ key, title }) => (
+                      <div key={key}>
+                        <dt>{title}</dt>
+                        <dd>
+                          {show(proposal.before[key])} →{" "}
+                          {show(proposal.after[key])}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                ) : (
+                  <p className="small">
+                    There are no additional criteria to fill.
+                  </p>
+                )}
+                <div className="inline-actions">
+                  <button
+                    className="button primary"
+                    disabled={!changed.length}
+                    onClick={() => {
+                      setBaseline(proposal.after);
+                      setProposal(undefined);
+                      setRevision((count) => count + 1);
+                    }}
+                  >
+                    Use these criteria
+                  </button>
+                  <button
+                    className="button secondary"
+                    onClick={() => setProposal(undefined)}
+                  >
+                    Discard
+                  </button>
+                </div>
               </div>
-            </div>
-          )}
+            )}
+            <form
+              ref={form}
+              key={revision}
+              onSubmit={(event) => event.preventDefault()}
+              onChange={(event) => {
+                setProposal(undefined);
+                const target = event.target;
+                if (
+                  target instanceof HTMLElement &&
+                  "name" in target &&
+                  typeof target.name === "string" &&
+                  Object.hasOwn(defaultFilters, target.name)
+                )
+                  touched.current.add(target.name as keyof Filters);
+              }}
+            >
+              {fieldGroups.map(({ title, fields }, index) => (
+                <details key={title} className="form-group" open={index === 0}>
+                  <summary>{title}</summary>
+                  <div className="input-grid">
+                    {fields.map((field) => (
+                      <FilterField
+                        key={field.key}
+                        field={field}
+                        current={baseline[field.key]}
+                      />
+                    ))}
+                  </div>
+                </details>
+              ))}
+            </form>
+            {id && (
+              <button
+                className="button secondary"
+                onClick={async () => {
+                  if (
+                    await send({
+                      type: "createRun",
+                      id,
+                      researchPrompt: prompt,
+                      filters: currentFilters(),
+                    })
+                  )
+                    setSaved("Criteria recorded in run history.");
+                }}
+              >
+                Record criteria only
+              </button>
+            )}
+          </details>
         </Panel>
       </div>
       <div className="stack">
@@ -403,16 +522,28 @@ export function Campaigns({ state, send }: { state: CareerState; send: Send }) {
             <p className="small">Your saved campaigns will appear here.</p>
           )}
         </Panel>
-        <Panel title="Run snapshots">
+        <Panel title="Run history">
           {state.runs.length ? (
             <div className="entry-list">
               {state.runs.map((run) => (
                 <details key={run.id} className="entry">
-                  <summary>{run.campaignName}</summary>
+                  <summary>{run.name ?? run.campaignName}</summary>
                   <small>
                     {dateLabel(run.createdAt)}
+                    {run.name && ` · ${run.campaignName}`}
                     {run.search && ` · ${run.search.total} postings`}
                   </small>
+                  {run.search?.notes?.map((note) => (
+                    <p className="small" key={note}>
+                      {note}
+                    </p>
+                  ))}
+                  {run.researchPrompt && (
+                    <details>
+                      <summary>Research brief</summary>
+                      <p>{run.researchPrompt}</p>
+                    </details>
+                  )}
                   {run.search?.results.map((job) => (
                     <article className="entry" key={job.id}>
                       <h3>{job.title}</h3>
@@ -421,13 +552,18 @@ export function Campaigns({ state, send }: { state: CareerState; send: Send }) {
                         {job.score}
                       </small>
                       <p>{job.reasons.join(" · ")}</p>
+                      {job.discoveredOn && (
+                        <small>
+                          Found on {new URL(job.discoveredOn).hostname}
+                        </small>
+                      )}
                       <button
                         className="button secondary"
                         onClick={() =>
                           void send({ type: "openJobSource", id: job.id })
                         }
                       >
-                        Open public listing
+                        Open listing or apply manually
                       </button>
                       {job.verdict !== "excluded" && (
                         <button
@@ -483,9 +619,7 @@ export function Campaigns({ state, send }: { state: CareerState; send: Send }) {
               ))}
             </div>
           ) : (
-            <p className="small">
-              Save a snapshot to record the exact filters for a run.
-            </p>
+            <p className="small">Start a search to see its results here.</p>
           )}
         </Panel>
       </div>

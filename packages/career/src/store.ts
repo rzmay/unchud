@@ -222,7 +222,7 @@ export class CareerStore {
     }));
   }
 
-  saveCampaign(campaign: { id?: string; name: string; filters: Filters }) {
+  saveCampaign(campaign: Omit<Campaign, "id" | "updatedAt"> & { id?: string }) {
     const value = {
       ...campaign,
       id: campaign.id ?? randomUUID(),
@@ -237,7 +237,13 @@ export class CareerStore {
     return value;
   }
 
-  createRun(campaignId: string, filters: Filters, search?: JobSearch) {
+  createRun(
+    campaignId: string,
+    filters: Filters,
+    search?: JobSearch,
+    researchPrompt?: string,
+    name?: string,
+  ) {
     const result = this.db
       .prepare("SELECT data FROM campaigns WHERE id=?")
       .get(campaignId);
@@ -245,9 +251,11 @@ export class CareerStore {
     const campaign = JSON.parse(String(result.data)) as Campaign;
     const value = {
       id: randomUUID(),
+      name,
       campaignId,
       campaignName: campaign.name,
       filters: validateFilters(filters),
+      researchPrompt: researchPrompt ?? campaign.researchPrompt,
       search,
       createdAt: new Date().toISOString(),
     };

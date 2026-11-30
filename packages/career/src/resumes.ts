@@ -145,6 +145,16 @@ export class ResumeLibrary {
     await rm(staged, { force: true });
   }
 
+  async profileEvidence(id: string) {
+    const resume = this.list().find((item) => item.id === id);
+    if (!resume || ![".txt", ".md"].includes(resume.format))
+      throw new Error(
+        "Choose a plain-text or Markdown resume for fact extraction.",
+      );
+    const text = (await readFile(this.path(resume), "utf8")).slice(0, 7000);
+    return { name: resume.name, text };
+  }
+
   async styleReference(id: string) {
     const item = this.list().find((record) => record.id === id);
     if (!item) return undefined;

@@ -147,10 +147,14 @@ for (const [address, prefix] of [
 ] as const)
   reserved.addSubnet(address, prefix);
 
-export async function fetchPublicPage(value: string, signal: AbortSignal) {
+export async function fetchPublicPage(
+  value: string,
+  signal: AbortSignal,
+  preservePath = false,
+) {
   const source = identifySource(value);
   if (!source) throw new Error("Enter a public HTTPS profile or website URL.");
-  const url = new URL(source.url);
+  const url = new URL(preservePath ? value : source.url);
   const [address] = await new Resolver({ timeout: 1500, tries: 2 }).resolve4(
     url.hostname,
   );

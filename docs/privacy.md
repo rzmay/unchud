@@ -25,15 +25,15 @@ Unchud sends Google credentials and API requests directly between your computer 
 
 ## Other services and the project website
 
-When you ask Unchud to search a public Greenhouse board, it sends Greenhouse the board identifier. When you refresh a supported public profile, the app retrieves public pages from its host. Skill lookups and runtime downloads contact the relevant repository, registry, or software publisher. Those services receive ordinary request information, such as your IP address. Profile signup and publication take place on the platform's website in your browser.
+When you ask Unchud to search a public Greenhouse board, it sends Greenhouse the board identifier. When you search public careers pages or refresh a supported public profile, the app retrieves public pages from their hosts. Research briefs and applicant criteria are processed locally and are not sent to job sites. Skill lookups and runtime downloads contact the relevant repository, registry, or software publisher. Those services receive ordinary request information, such as your IP address. Profile signup and publication take place on the platform's website in your browser.
 
 Vercel hosts this project site and handles the requests needed to serve it. The site asks GitHub for public release information and links to installers hosted by GitHub. GitHub hosts the project repository, where issues can be public. Each provider handles requests under its privacy policy. [Vercel Privacy Policy](https://vercel.com/legal/privacy-policy) · [GitHub Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)
 
 ## Retention and deletion
 
-Your computer retains workspace records until you delete them in the app or remove its local data. For Google, use **Integrations → Disconnect locally** to remove the saved connection and use your Google Account's third-party connections settings to revoke its access at Google. Disconnecting leaves application records and writing traits you previously chose to save. Clear saved traits under **Applicant profile → Profile sources → Writing style**.
+Your computer retains workspace records until you delete them in the app or remove its local data. For Google, use **Settings → Permissions and accounts → Disconnect locally** to remove the saved connection and use your Google Account's third-party connections settings to revoke its access at Google. Disconnecting leaves application records and writing traits you previously chose to save. Clear saved traits under **Applicant profile → Writing style**.
 
-Use **Knowledge → Open local data folder** to find your career workspace. To remove that workspace, quit Unchud and move its `career` folder to the Trash. This removes locally stored career records, file copies, generated variants, and Google grants from the app. Exports, backups, and data held by third-party services have their own storage and deletion controls. [Google Account connections](https://myaccount.google.com/connections)
+Use **Settings → Local data → Open local data folder** to find your career workspace. To remove that workspace, quit Unchud and move its `career` folder to the Trash. This removes locally stored career records, file copies, generated variants, and Google grants from the app. Exports, backups, and data held by third-party services have their own storage and deletion controls. [Google Account connections](https://myaccount.google.com/connections)
 
 ## Contact and changes
 

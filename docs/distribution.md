@@ -9,7 +9,7 @@ Unchud is an npm monorepo. The Electron app lives in `apps/desktop` and the publ
 3. In **Settings → Domains**, add `unchud.rzmay.com`. At your DNS provider, set the CNAME for `unchud` to the value Vercel assigns your project. Wait for Vercel to verify the domain and provision HTTPS.
 4. For Google OAuth branding, verify `rzmay.com` in Search Console. Use `https://unchud.rzmay.com/`, `https://unchud.rzmay.com/privacy`, and `https://unchud.rzmay.com/terms` for the homepage, privacy policy, and terms.
 
-Run `npm run build:web` from the repository root to build locally. [Vercel monorepos](https://vercel.com/docs/monorepos) · [Vercel custom domains](https://vercel.com/docs/domains/set-up-custom-domain)
+Run `npm run web:dev` from the repository root to preview the website with live reload. Open the local URL printed by Vite, normally `http://127.0.0.1:5173`. Run `npm run build:web` to generate the production files. [Vercel monorepos](https://vercel.com/docs/monorepos) · [Vercel custom domains](https://vercel.com/docs/domains/set-up-custom-domain)
 
 ## Build or publish desktop installers
 

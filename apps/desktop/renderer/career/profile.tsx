@@ -1,11 +1,32 @@
-import { ProfileCreation } from "./profile-creation.js";
+import { Portfolio } from "./portfolio.js";
+import { KnowledgeView } from "./knowledge.js";
+import { ProfileCreation, WritingStyle } from "./profile-creation.js";
 import { useRef, useState } from "react";
 import type { CareerState } from "../../../../packages/career/src/contracts.js";
 import { Search } from "lucide-react";
 import { Panel, dateLabel, submit, value, type Send } from "./forms.js";
 
-export function Profile({ state, send }: { state: CareerState; send: Send }) {
-  const [tab, setTab] = useState<"facts" | "answers" | "sources">("facts");
+const sections = {
+  facts: "Verified facts",
+  portfolio: "Portfolio",
+  answers: "Saved answers",
+  sources: "Profile sources",
+  writing: "Writing style",
+  notes: "Notes and drafts",
+} as const;
+
+export function Profile({
+  state,
+  send,
+  openResumes,
+  openAccounts,
+}: {
+  state: CareerState;
+  send: Send;
+  openResumes: () => void;
+  openAccounts: () => void;
+}) {
+  const [tab, setTab] = useState<keyof typeof sections>("facts");
   return (
     <>
       <div
@@ -13,24 +34,57 @@ export function Profile({ state, send }: { state: CareerState; send: Send }) {
         role="group"
         aria-label="Applicant profile sections"
       >
-        {(["facts", "answers", "sources"] as const).map((option) => (
+        {(Object.keys(sections) as (keyof typeof sections)[]).map((option) => (
           <button
             key={option}
             aria-pressed={tab === option}
             className="button secondary"
             onClick={() => setTab(option)}
           >
-            {option === "facts"
-              ? "Fact bank"
-              : option === "answers"
-                ? "Saved answers"
-                : "Profile sources"}
+            {sections[option]}
           </button>
         ))}
       </div>
-      {tab === "facts" && <Facts state={state} send={send} />}
+      {tab === "facts" && (
+        <>
+          <Facts state={state} send={send} />
+          <Panel title="Resume evidence">
+            {state.resumes.map((resume) => (
+              <article className="entry" key={resume.id}>
+                <h3>{resume.name}</h3>
+                {resume.notes && <p>{resume.notes}</p>}
+                {[".txt", ".md"].includes(resume.format) && (
+                  <button
+                    className="button secondary"
+                    onClick={() =>
+                      void send({ type: "extractResume", id: resume.id })
+                    }
+                  >
+                    Suggest facts from this resume
+                  </button>
+                )}
+              </article>
+            ))}
+            <button className="button secondary" onClick={openResumes}>
+              Open resumes
+            </button>
+          </Panel>
+        </>
+      )}
+      {tab === "portfolio" && <Portfolio state={state} send={send} />}
       {tab === "answers" && <Answers state={state} send={send} />}
       {tab === "sources" && <Sources state={state} send={send} />}
+      {tab === "writing" && (
+        <>
+          <div className="inline-actions">
+            <button className="button secondary" onClick={openAccounts}>
+              Google connection settings
+            </button>
+          </div>
+          <WritingStyle saved={state.writing} send={send} />
+        </>
+      )}
+      {tab === "notes" && <KnowledgeView state={state} send={send} />}
     </>
   );
 }

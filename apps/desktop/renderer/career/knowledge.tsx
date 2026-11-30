@@ -18,33 +18,10 @@ export function KnowledgeView({
 }) {
   const [query, setQuery] = useState("");
   const [draft, setDraft] = useState<Success["draft"]>();
-  const [helper, setHelper] = useState<Success["helper"]>();
-  const [exported, setExported] = useState(false);
   return (
     <div className="columns career-columns">
       <div className="stack">
-        <Panel title="Knowledge entries">
-          <div className="inline-actions">
-            <button
-              className="button secondary"
-              onClick={async () => {
-                setExported(!!(await send({ type: "exportCareer" })));
-              }}
-            >
-              Export career records
-            </button>
-            <button
-              className="button secondary"
-              onClick={() => void send({ type: "revealCareerData" })}
-            >
-              Open local data folder
-            </button>
-          </div>
-          {exported && (
-            <p className="small" role="status">
-              Career records exported.
-            </p>
-          )}
+        <Panel title="Research notes">
           <label>
             Search notes
             <input
@@ -82,62 +59,6 @@ export function KnowledgeView({
             <p className="small">
               Save source-backed research or a correction for future use.
             </p>
-          )}
-        </Panel>
-        <Panel title="Career helper">
-          <form
-            onSubmit={submit(async (data) => {
-              const response = await send({
-                type: "askHelper",
-                prompt: value(data, "prompt"),
-              });
-              setHelper(response?.helper);
-            })}
-          >
-            <label>
-              Ask about your records or propose an edit
-              <textarea
-                name="prompt"
-                required
-                maxLength={1200}
-                placeholder="What applications are at the interview stage?"
-              />
-            </label>
-            <button className="button secondary">Ask local model</button>
-          </form>
-          {helper?.text && <p>{helper.text}</p>}
-          {helper?.rows && (
-            <div className="proposal">
-              {helper.rows.length
-                ? helper.rows.map((line, index) => <p key={index}>{line}</p>)
-                : "No matching records."}
-            </div>
-          )}
-          {helper?.proposal && (
-            <div className="proposal">
-              <p>{helper.proposal.description}</p>
-              <button
-                className="button secondary"
-                onClick={async () => {
-                  if (
-                    helper.proposal &&
-                    (await send({
-                      type: "applyHelper",
-                      token: helper.proposal.token,
-                    }))
-                  )
-                    setHelper({ text: "Change saved." });
-                }}
-              >
-                Apply change
-              </button>
-              <button
-                className="button secondary"
-                onClick={() => setHelper(undefined)}
-              >
-                Discard
-              </button>
-            </div>
           )}
         </Panel>
         <Panel title="Draft correspondence">

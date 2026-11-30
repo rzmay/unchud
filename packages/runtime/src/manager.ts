@@ -122,8 +122,12 @@ export class RuntimeManager {
     return done;
   }
 
-  inferStructured<T>(prompt: string, schema: z.ZodType<T>) {
-    return this.exclusive(180_000, async (signal) => {
+  inferStructured<T>(
+    prompt: string,
+    schema: z.ZodType<T>,
+    limits?: { timeoutMs?: number; maxOutput?: number },
+  ) {
+    return this.exclusive(limits?.timeoutMs ?? 180_000, async (signal) => {
       await mkdir(this.root, { recursive: true, mode: 0o700 });
       const prefs = await load(this.preferences);
       if (!prefs.selected)
@@ -156,7 +160,11 @@ export class RuntimeManager {
           "Choose a local model with at least 4,096 context tokens.",
         );
       const format = z.toJSONSchema(schema);
-      const options = { context, keepAlive: prefs.keepAlive, maxOutput: 1536 };
+      const options = {
+        context,
+        keepAlive: prefs.keepAlive,
+        maxOutput: limits?.maxOutput ?? 1536,
+      };
       for (const instruction of [
         prompt,
         prompt +

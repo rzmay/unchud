@@ -42,3 +42,11 @@ Publisher builds can include a production Desktop OAuth client via an explicit p
 ## Publication and local data controls
 
 The GitHub Pages homepage, privacy policy, and terms are in `docs/`. Publishing requires a repository owner and a domain the Google Cloud project owner can verify. A private installer built from the supplied Desktop OAuth client exposes the publisher sign-in action. The standard installer omits the OAuth file. Knowledge opens the app-owned career folder in Finder. Resume reference hints recognize several common first-page PDF font families and recognize landscape dimensions for A4 and US Letter. [Publishing steps](google.md) · [Privacy policy](privacy.md)
+
+## Platform-agnostic search and workspace navigation
+
+Campaigns store reusable search briefs and criteria. The local model can propose values for empty criteria and prioritize compatible listings using the brief. Each completed run stores its inputs and results. Job data from Greenhouse and structured public HTML goes through the same eligibility and application-history checks. Public pages need no professional profile connection. Listing destinations and discovery pages are tracked separately.
+
+The current public discovery flow accepts user-supplied URLs, reads structured JobPosting data, and follows bounded same-origin careers links. Unfamiliar-site tests cover cross-origin application destinations without fetching those destinations. Account authentication, OpenClaw-led web discovery, generic browser autofill and multi-step form execution, and incremental Gmail synchronization remain open. Users can open discovered listings for manual application. The existing reviewed Gmail import works independently of discovery or submission site.
+
+Applicant profile contains portfolio, verified facts, resume evidence, saved answers, profile sources, writing style, and notes. Resume files and exports retain their own page. Settings holds appearance, local AI, permissions, skills, and data controls. Ask Unchud queries records, proposes supported edits for review, and helps users find the relevant workflow. [Discovery and workflow boundaries](pipelines.md)

@@ -18,9 +18,10 @@ import {
   type Slot,
 } from "./integrations/google.js";
 import {
-  campaign,
+  campaignDraft,
   filters,
   phrase,
+  researchPrompt,
   type Campaign,
   type Filters,
   type Run,
@@ -114,9 +115,19 @@ export const careerRequest = z.discriminatedUnion("type", [
     id: z.string().min(1).max(120),
   }),
   z.object({ type: z.literal("removeResume"), id }),
+  z.object({ type: z.literal("extractResume"), id }),
   z.object({
     type: z.literal("askHelper"),
     prompt: z.string().trim().min(3).max(1200),
+    context: z
+      .array(
+        z.object({
+          role: z.enum(["user", "assistant"]),
+          text: z.string().max(600),
+        }),
+      )
+      .max(6)
+      .optional(),
   }),
   z.object({ type: z.literal("applyHelper"), token: id }),
   z.object({ type: z.literal("importResume") }),
@@ -125,23 +136,48 @@ export const careerRequest = z.discriminatedUnion("type", [
     id,
     notes: z.string().max(16_000),
   }),
-  z.object({ type: z.literal("saveCampaign"), id: id.optional(), campaign }),
   z.object({
-    type: z.literal("startCampaign"),
-    campaign,
-    board: boardToken.optional(),
+    type: z.literal("saveCampaign"),
+    id: id.optional(),
+    campaign: campaignDraft,
+    preserve: z.array(filters.keyof()).max(40).optional(),
   }),
+  z
+    .object({
+      type: z.literal("startCampaign"),
+      campaign: campaignDraft,
+      board: boardToken.optional(),
+      urls: z.array(url).min(1).max(8).optional(),
+      preserve: z.array(filters.keyof()).max(40).optional(),
+    })
+    .refine(({ board, urls }) => !(board && urls)),
   z.object({
     type: z.literal("interpretCampaign"),
     prompt: z.string().trim().min(1).max(1600),
     filters,
+    preserve: z.array(filters.keyof()).max(40).optional(),
   }),
-  z.object({ type: z.literal("createRun"), id, filters }),
+  z.object({
+    type: z.literal("createRun"),
+    id,
+    filters,
+    researchPrompt: researchPrompt.optional(),
+  }),
   z.object({
     type: z.literal("searchGreenhouse"),
     id,
     filters,
     board: boardToken,
+    researchPrompt: researchPrompt.optional(),
+    preserve: z.array(filters.keyof()).max(40).optional(),
+  }),
+  z.object({
+    type: z.literal("searchPublicListings"),
+    id,
+    filters,
+    urls: z.array(url).min(1).max(8),
+    researchPrompt: researchPrompt.optional(),
+    preserve: z.array(filters.keyof()).max(40).optional(),
   }),
   z.object({
     type: z.literal("extractProfileText"),
@@ -246,6 +282,7 @@ export type CareerReply =
       google?: { gmail: boolean; calendar: boolean };
       publisherGoogle?: boolean;
       run?: Run;
+      campaign?: Campaign;
       messages?: MailCandidate[];
       portfolioDraft?: z.infer<typeof portfolioItem>;
       writingPreview?: WritingProfile;

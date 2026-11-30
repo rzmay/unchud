@@ -2,7 +2,7 @@
 
 ## Build from your own experience
 
-Use **Portfolio** to save projects, products, employment, research, education, and accomplishments. Store dates, skills, responsibilities, outcomes, links, supporting files, and original notes. **Organize notes locally** prepares editable fields for review. The career helper can propose a new record or edits to a named record. It requires approval before applying either change. Export a human-readable Markdown master record from **Portfolio**. The export is rebuilt from the current SQLite data each time.
+Use **Applicant profile → Portfolio** to save projects, products, employment, research, education, and accomplishments. Store dates, skills, responsibilities, outcomes, links, supporting files, and original notes. **Organize notes locally** prepares editable fields for review. The career helper can propose a new record or edits to a named record. It requires approval before applying either change. Export a human-readable Markdown master record from **Portfolio**. The export is rebuilt from the current SQLite data each time.
 
 Verified facts and reviewed portfolio entries are shared across job ranking, profile drafts, cover letters, application-answer drafts, and resume generation. Supporting attachments remain in the local library and can be previewed or exported separately.
 
@@ -14,7 +14,7 @@ Open **Applicant profile → Profile sources** and choose **Link existing accoun
 
 Paste posts you authored on your professional platforms, separated by a blank line. Under **Add a sent email sample**, paste an email you wrote or opt in to sampling recent work-related messages from a read-only Gmail connection. Unchud strips common quoted replies and contact markers before sending the plain text to the local model. Review and save the reusable traits. Raw samples are used for the current analysis. The saved traits are editable and removable. Profile drafting uses these traits by default when they exist, and resume generation uses them when selected.
 
-To set up Google, choose **Use OAuth client file** under Gmail or Calendar in **Integrations**. The file picker accepts the JSON exported for a Google Desktop OAuth client. The app parses the file in the main process. It stores credentials with the granted connection through the existing Keychain-backed vault. [Google setup](google.md)
+To set up Google, choose **Use OAuth client file** under Gmail or Calendar in **Settings → Permissions and accounts**. The file picker accepts the JSON exported for a Google Desktop OAuth client. The app parses the file in the main process. It stores credentials with the granted connection through the existing Keychain-backed vault. [Google setup](google.md)
 
 ## Preview and export a resume
 

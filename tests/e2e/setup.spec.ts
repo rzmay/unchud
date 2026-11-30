@@ -48,7 +48,11 @@ test("opens the desktop shell and checks navigation, theme, hardware and IPC val
     await expect(
       window.getByRole("heading", { name: "OpenClaw" }),
     ).toBeVisible();
+    await window.getByRole("button", { name: "Settings", exact: true }).click();
     await pageTheme(window);
+    await window
+      .getByRole("button", { name: "Diagnostics", exact: true })
+      .click();
     await app.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()[0].setSize(830, 650),
     );
@@ -60,9 +64,7 @@ test("opens the desktop shell and checks navigation, theme, hardware and IPC val
         () => document.documentElement.scrollWidth <= globalThis.innerWidth,
       ),
     ).toBe(true);
-    await window
-      .getByRole("button", { name: "Integrations", exact: true })
-      .click();
+    await openSetting(window, "Permissions and accounts");
     await expect(
       window.getByRole("heading", { name: "Gmail", exact: true }),
     ).toBeVisible();
@@ -89,9 +91,18 @@ test("opens the desktop shell and checks navigation, theme, hardware and IPC val
         return "";
       };
     });
+    await openSetting(window, "Local data");
     await window
-      .getByRole("button", { name: "Knowledge", exact: true })
+      .getByRole("button", { name: "Ask Unchud", exact: true })
       .click();
+    await expect(
+      window.getByRole("dialog", { name: "Ask Unchud" }),
+    ).toBeVisible();
+    await expect(window.getByLabel("Message", { exact: true })).toBeFocused();
+    await window.keyboard.press("Escape");
+    await expect(
+      window.getByRole("dialog", { name: "Ask Unchud" }),
+    ).toHaveCount(0);
     await window
       .getByRole("button", { name: "Open local data folder" })
       .click();
@@ -113,7 +124,12 @@ test("saves a campaign, queues a source, persists a fact and reviews a local ski
   try {
     const page = await app.firstWindow();
     await page.getByRole("button", { name: "Campaigns", exact: true }).click();
-    await page.getByLabel("Campaign name").fill("Data roles");
+    await page
+      .getByLabel("Describe the work you’re looking for")
+      .fill("Look for teams working on data quality.");
+    await expect(page.getByLabel("Campaign name")).toHaveCount(0);
+    await expect(page.getByLabel("Desired roles")).toBeHidden();
+    await page.getByText("Fine-tune criteria", { exact: true }).click();
     await page
       .getByLabel("Desired roles")
       .fill("Data Engineer, Analytics Engineer");
@@ -121,8 +137,35 @@ test("saves a campaign, queues a source, persists a fact and reviews a local ski
       .getByRole("button", { name: "Save campaign", exact: true })
       .click();
     await expect(page.getByText("Campaign saved.")).toBeVisible();
-    await page.getByRole("button", { name: "Save run snapshot" }).click();
-    await expect(page.getByText("Run snapshot saved.")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Data Engineer", exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByLabel("Describe the work you’re looking for"),
+    ).toHaveValue("Look for teams working on data quality.");
+    await page
+      .getByLabel("Describe the work you’re looking for")
+      .fill("Look for data quality and observability.");
+    await page
+      .getByRole("button", { name: "Local AI settings", exact: true })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "Local AI", exact: true }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Back to Campaigns" }).click();
+    await expect(
+      page.getByLabel("Describe the work you’re looking for"),
+    ).toHaveValue("Look for data quality and observability.");
+    await page.getByRole("button", { name: "Record criteria only" }).click();
+    await expect(
+      page.getByText("Criteria recorded in run history."),
+    ).toBeVisible();
+    await expect(
+      page.locator("summary").filter({ hasText: "Data Engineer · Plan" }),
+    ).toBeVisible();
+    await page
+      .getByRole("heading", { name: "Campaigns", exact: true })
+      .scrollIntoViewIfNeeded();
     await page.screenshot({ path: test.info().outputPath("campaigns.png") });
     await page
       .getByRole("button", { name: "Applicant profile", exact: true })
@@ -170,9 +213,7 @@ test("saves a campaign, queues a source, persists a fact and reviews a local ski
         checkboxChecked: false,
       });
     }, filename);
-    await page
-      .getByRole("button", { name: "Runtime skills", exact: true })
-      .click();
+    await openSetting(page, "Skills");
     await page.getByRole("button", { name: "Choose SKILL.md" }).click();
     await expect(
       page.getByText("Use a concise greeting.", { exact: true }),
@@ -196,9 +237,7 @@ test("saves a campaign, queues a source, persists a fact and reviews a local ski
       .getByRole("button", { name: "Applicant profile", exact: true })
       .click();
     await expect(page.getByText("Python", { exact: true })).toBeVisible();
-    await page
-      .getByRole("button", { name: "Runtime skills", exact: true })
-      .click();
+    await openSetting(page, "Skills");
     const installed = page.locator("article").filter({
       has: page.getByRole("heading", { name: "local-draft-guide" }),
     });
@@ -209,9 +248,17 @@ test("saves a campaign, queues a source, persists a fact and reviews a local ski
   }
 });
 
+async function openSetting(
+  page: import("@playwright/test").Page,
+  section: string,
+) {
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: section, exact: true }).click();
+}
+
 async function pageTheme(page: import("@playwright/test").Page) {
   const html = page.locator("html");
-  const appearance = page.getByLabel("Appearance", { exact: true });
+  const appearance = page.getByLabel("Theme", { exact: true });
   await expect(appearance).toHaveValue("system");
   await page.emulateMedia({ colorScheme: "light" });
   await expect(html).toHaveAttribute("data-theme", "light");
@@ -258,9 +305,16 @@ test("builds a portfolio, opens both profile paths, and honors particle preferen
     }
     await page.emulateMedia({ reducedMotion: "reduce" });
     await expect(page.locator(".brand-particles")).toHaveCount(0);
+    await page
+      .getByRole("button", { name: "Appearance settings", exact: true })
+      .click();
     await page.getByLabel("Decorative particles").uncheck();
+    await page.getByRole("button", { name: "Setup", exact: true }).click();
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await expect(page.locator(".brand-particles")).toHaveCount(0);
+    await page
+      .getByRole("button", { name: "Applicant profile", exact: true })
+      .click();
     await page.getByRole("button", { name: "Portfolio", exact: true }).click();
     await page.getByLabel("Name", { exact: true }).fill("Graphics Preview");
     await page
@@ -281,11 +335,15 @@ test("builds a portfolio, opens both profile paths, and honors particle preferen
     await expect(
       page.getByRole("button", { name: "Draft profile locally" }),
     ).toBeVisible();
+    await page
+      .getByRole("button", { name: "Writing style", exact: true })
+      .click();
     await page.getByText("Add a sent email sample", { exact: true }).click();
     await expect(page.getByLabel("Email you wrote")).toBeVisible();
     await expect(
       page.getByLabel("Also analyze up to eight recent sent Gmail messages"),
     ).not.toBeChecked();
+    await page.getByRole("button", { name: "Profile sources" }).click();
     await page.getByRole("button", { name: "Link existing account" }).click();
     await expect(page.getByLabel("Profile URL or identifier")).toBeVisible();
     await page.getByRole("button", { name: "Resumes", exact: true }).click();
@@ -356,7 +414,7 @@ test("guides a first-time user through a resume, profile, and run", async () => 
     );
     await page.emulateMedia({ colorScheme: "dark" });
     await expect(
-      page.getByLabel("Appearance", { exact: true }),
+      page.getByRole("button", { name: "Settings", exact: true }),
     ).toBeInViewport();
     await expect(
       page.getByRole("heading", { name: "Add your resume" }),
@@ -408,7 +466,14 @@ test("guides a first-time user through a resume, profile, and run", async () => 
       page.getByRole("heading", { name: "Set up your first run" }),
     ).toBeVisible();
     await page.emulateMedia({ colorScheme: "light" });
-    await page.getByLabel("Campaign name").fill("First guided search");
+    await expect(page.getByLabel("Campaign name")).toHaveCount(0);
+    const brief =
+      "I’m looking for hybrid data analyst roles with public-interest teams.";
+    await page.getByLabel("Describe the work you’re looking for").fill(brief);
+    await expect(page.getByLabel("Desired roles")).toBeHidden();
+    await page
+      .getByText("Optional criteria and sources", { exact: true })
+      .click();
     await page
       .getByLabel("Desired roles")
       .fill("Data analyst, Business analyst");
@@ -417,17 +482,26 @@ test("guides a first-time user through a resume, profile, and run", async () => 
       page.getByLabel("Board name from the Greenhouse URL"),
     ).toBeVisible();
     await page.getByLabel("Search a Greenhouse job board now").uncheck();
+    await page
+      .getByText("Optional criteria and sources", { exact: true })
+      .click();
     await page.screenshot({ path: test.info().outputPath("guide-light.png") });
-    await page.getByRole("button", { name: "Save run setup" }).click();
+    await page.getByRole("button", { name: "Save search brief" }).click();
     await expect(
       page.getByRole("heading", { name: "You’re ready to work" }),
     ).toBeVisible();
     await page.getByRole("button", { name: "Open campaigns" }).click();
     await expect(
-      page.getByRole("button", { name: /First guided search/ }),
+      page.getByRole("button", { name: /Data analyst/ }),
     ).toBeVisible();
     await expect(
-      page.locator("summary").filter({ hasText: "First guided search" }),
+      page.getByLabel("Describe the work you’re looking for"),
+    ).toHaveValue(brief);
+    await expect(
+      page.getByRole("button", { name: "Start search" }),
+    ).toBeDisabled();
+    await expect(
+      page.getByText("Start a search to see its results here."),
     ).toBeVisible();
   } finally {
     await app.close();
@@ -440,9 +514,7 @@ test("shows the Google connection supported by the installed build", async () =>
   const app = await launchDesktop(profile);
   try {
     const page = await app.firstWindow();
-    await page
-      .getByRole("button", { name: "Integrations", exact: true })
-      .click();
+    await openSetting(page, "Permissions and accounts");
     const hasPublisher = process.env.UNCHUD_E2E_PUBLISHER_GOOGLE === "1";
     await expect(
       page.getByRole("button", {

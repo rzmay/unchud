@@ -5,7 +5,21 @@ import { validateFilters, type Campaign } from "./campaigns.js";
 import type { CareerState } from "./contracts.js";
 import type { LocalInference } from "./service.js";
 
+const destination = z.enum([
+  "campaigns",
+  "profile",
+  "applications",
+  "resumes",
+  "settings",
+  "permissions",
+  "runtime",
+  "skills",
+  "data",
+]);
+export type HelperDestination = z.infer<typeof destination>;
+
 export const helperIntent = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("navigate"), destination }),
   z.strictObject({
     action: z.literal("query"),
     collection: z.enum([
@@ -43,6 +57,7 @@ export type HelperResult = {
   text?: string;
   rows?: string[];
   proposal?: { description: string; token: string };
+  destination?: HelperDestination;
 };
 type Change =
   | {
@@ -63,16 +78,22 @@ export class CareerHelper {
   #proposal?: { token: string; expires: number; change: Change };
   constructor(private readonly inference: LocalInference) {}
 
-  async inspect(prompt: string, state: CareerState): Promise<HelperResult> {
+  async inspect(
+    prompt: string,
+    state: CareerState,
+    context: { role: "user" | "assistant"; text: string }[] = [],
+  ): Promise<HelperResult> {
     const intent = await this.inference.inferStructured(
       [
         "Parse this user's instruction. Choose query to list matching saved items, fact to propose saving an explicitly supplied fact,",
         "Choose portfolio to propose one structured project, product, research, education, employment or accomplishment record based only on facts explicitly supplied.",
         "Use empty strings and arrays for missing information. Use editPortfolio to change a named existing record and omit all unrelated fields from its patch.",
-        "Or choose minCompensation to propose updating the minimum of a specifically named campaign. If the request is ambiguous, use clarify.",
+        "Choose minCompensation to propose updating the minimum of a specifically named campaign.",
+        "For other supported workflows, choose navigate to offer the relevant screen so the user can complete the action. Use clarify when the request is ambiguous. Treat earlier conversation as context. Only act on the current instruction.",
         "Do not use any external tools. Only propose changes explicitly requested by the user.",
         JSON.stringify({
           instruction: prompt,
+          context,
           portfolioNames: state.portfolio.map(({ name }) => name).slice(0, 40),
           campaignNames: state.campaigns.map(({ name }) => name).slice(0, 50),
         }),
@@ -80,6 +101,8 @@ export class CareerHelper {
       helperIntent,
     );
     if (intent.action === "query") return this.query(intent, state);
+    if (intent.action === "navigate")
+      return { destination: intent.destination };
     if (intent.action === "clarify") return { text: intent.question };
     if (intent.action === "fact") {
       if (

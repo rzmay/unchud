@@ -19,6 +19,7 @@ import {
 import { GoogleIntegration } from "../../../packages/career/src/integrations/google.js";
 import { KeychainVault } from "./google-vault.js";
 import { CareerService } from "../../../packages/career/src/service.js";
+import { publicListingUrl } from "../../../packages/career/src/public-jobs.js";
 import { constants } from "node:fs";
 import { masterMarkdown } from "../../../packages/career/src/portfolio.js";
 import { profileUrls } from "../../../packages/career/src/profile-builder.js";
@@ -537,17 +538,13 @@ if (gotLock) {
               .runs()
               .flatMap(({ search }) => search?.results ?? [])
               .find(({ id }) => id === value.id);
-            if (
-              !job ||
-              !/^https:\/\/job-boards\.greenhouse\.io\/[\w-]+\/jobs\/\d+$/.test(
-                job.source,
-              )
-            )
+            const listing = job && publicListingUrl(job.source);
+            if (!listing)
               return {
                 ok: false,
                 message: "The public job link is unavailable.",
               };
-            await shell.openExternal(job.source);
+            await shell.openExternal(listing);
             return { ok: true };
           }
           if (value.type === "importResume") {

@@ -1,6 +1,6 @@
 # Google integrations
 
-Connect Gmail and Calendar separately from **Integrations**. Each connection requests its own read-only scope and saves its refresh token on the Mac using Keychain-backed encryption. Google hosts sign-in and consent in the system browser. Unchud uses PKCE and a temporary loopback callback. **Disconnect locally** removes the saved grant. To revoke the grant at Google, use your Google Account's third-party connections page. [Desktop OAuth](https://developers.google.com/identity/protocols/oauth2/native-app) · [Google Account connections](https://myaccount.google.com/connections)
+Connect Gmail and Calendar separately from **Settings → Permissions and accounts**. Each connection requests its own read-only scope and saves its refresh token on the Mac using Keychain-backed encryption. Google hosts sign-in and consent in the system browser. Unchud uses PKCE and a temporary loopback callback. **Disconnect locally** removes the saved grant. To revoke the grant at Google, use your Google Account's third-party connections page. [Desktop OAuth](https://developers.google.com/identity/protocols/oauth2/native-app) · [Google Account connections](https://myaccount.google.com/connections)
 
 ## Set up Google for your own build
 
@@ -8,7 +8,7 @@ Connect Gmail and Calendar separately from **Integrations**. Each connection req
 2. In **Google Auth Platform**, configure **Branding**, select **External** under **Audience** for users outside your Workspace organization, and add designated test users while the app is in **Testing**. Refresh tokens for these scopes in External Testing expire after seven days.
 3. Under **Data Access**, declare the scopes the app uses. Gmail uses `https://www.googleapis.com/auth/gmail.readonly`. Calendar uses `https://www.googleapis.com/auth/calendar.freebusy`.
 4. Under **Clients**, create a **Desktop app** client and download its JSON. Store it in the ignored `.local/` directory or outside the checkout.
-5. Open **Integrations**, select **Choose OAuth client file** in the relevant panel, and sign in through the browser.
+5. Open **Settings → Permissions and accounts**, select **Choose OAuth client file** in the relevant panel, and sign in through the browser.
 
 [Google Auth Platform setup](https://developers.google.com/workspace/guides/configure-oauth-consent) · [Google authorization and token expiration](https://developers.google.com/identity/protocols/oauth2)
 
@@ -38,7 +38,7 @@ Verify `rzmay.com` in Search Console using the Google account associated with th
 
 ## Review Gmail application messages
 
-Choose a date range and optionally enter an employer. Unchud fetches up to 30 matches and requests sender and subject headers. Select a message, confirm employer, role, and requisition ID if available, then save the event. Unchud uses the Gmail message ID to deduplicate imports. The separate writing-style workflow in **Applicant profile** can read up to eight work-related sent messages after the user selects that option. A local model extracts editable writing traits. [Gmail message list API](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/list)
+Choose a date range and optionally enter an employer. Unchud fetches up to 30 matches and requests sender and subject headers. Select a message, confirm employer, role, and requisition ID if available, then save the event. Unchud uses the Gmail message ID to deduplicate imports. The separate writing-style workflow in **Applicant profile → Writing style** can read up to eight work-related sent messages after the user selects that option. A local model extracts editable writing traits. [Gmail message list API](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/list)
 
 ## Find an interview time
 

@@ -208,13 +208,12 @@ export function ProfileCreation({
           </form>
         )}
       </Panel>
-      <WritingStyle saved={state.writing} send={send} />
     </>
   );
 }
 
 const traits = ["tone", "rhythm", "vocabulary", "structure", "avoid"] as const;
-function WritingStyle({
+export function WritingStyle({
   saved,
   send,
 }: {

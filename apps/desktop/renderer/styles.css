@@ -796,6 +796,70 @@ summary {
 .onboarding-footer {
   margin-top: 12px;
 }
-.onboarding-exit {
-  margin-left: auto;
+.helper-widget {
+  position: fixed;
+  right: 22px;
+  bottom: 18px;
+  z-index: 10;
+  display: grid;
+  justify-items: end;
+  gap: 10px;
+}
+.helper-launcher {
+  min-height: 42px;
+  padding-inline: 14px;
+  box-shadow: 0 3px 18px #12102042;
+}
+.helper-popover {
+  display: grid;
+  gap: 10px;
+  width: min(365px, calc(100vw - 44px));
+  max-height: calc(100vh - 85px);
+  overflow-y: auto;
+  padding: 14px;
+  box-shadow: 0 9px 35px #12102055;
+}
+.helper-popover .panel-heading {
+  padding: 0;
+}
+.helper-messages {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  max-height: min(31vh, 255px);
+  overflow: auto;
+}
+.helper-user,
+.helper-answer {
+  width: fit-content;
+  max-width: 100%;
+  border-radius: 8px;
+  padding: 7px 9px;
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.helper-user {
+  justify-self: end;
+  background: var(--accent-surface);
+  color: var(--accent-text);
+}
+.helper-answer {
+  background: var(--raised);
+}
+
+#appearance {
+  width: min(100%, 260px);
+  margin-bottom: 12px;
+}
+
+.research-brief textarea {
+  min-height: 128px;
+  line-height: 1.5;
+}
+.onboarding-card form:has(.research-brief) {
+  max-width: none;
+}
+.onboarding-options {
+  margin-top: 14px;
 }
