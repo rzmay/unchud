@@ -4,7 +4,7 @@ Unchud is a local-first desktop workspace for job searches. Save campaign filter
 
 ## Install the desktop app
 
-Unchud targets Apple Silicon Macs running macOS 14 or later. Open the Apple Silicon DMG produced by `npm run package`, drag Unchud to Applications, and open it from Finder. Builds shared outside the development machine need Developer ID signing and notarization.
+Unchud supports Apple Silicon Macs running macOS 14 or later. Windows and Linux x64 packages are previews with manual Ollama setup. The macOS download is unnotarized. See the distribution guide for installation and for deploying the public website at `unchud.rzmay.com`. [Desktop downloads and website deployment](docs/distribution.md)
 
 Open **Get started** to add a resume, link a professional profile, and set up a first campaign. Resume and profile steps are optional, and you can return to the guide at any time. The appearance follows your Mac by default. Choose **Light** or **Dark** under **Appearance** to override it.
 
@@ -35,12 +35,13 @@ npm ci
 npm run dev
 ```
 
-| Command            | Purpose                                                   |
-| ------------------ | --------------------------------------------------------- |
-| `npm run doctor`   | Inspect hardware, dependency versions, and service health |
-| `npm run test`     | Run unit and integration tests                            |
-| `npm run test:e2e` | Run native desktop Playwright tests                       |
-| `npm run build`    | Build the production assets                               |
-| `npm run package`  | Build an Apple Silicon DMG                                |
+| Command             | Purpose                                                   |
+| ------------------- | --------------------------------------------------------- |
+| `npm run doctor`    | Inspect hardware, dependency versions, and service health |
+| `npm run test`      | Run unit and integration tests                            |
+| `npm run test:e2e`  | Run native desktop Playwright tests                       |
+| `npm run build`     | Build the production assets                               |
+| `npm run package`   | Package the app for the current supported platform        |
+| `npm run build:web` | Build the public website                                  |
 
 See [contributing](CONTRIBUTING.md), [runtime setup](docs/runtime.md), [application pipelines](docs/pipelines.md), and [security](SECURITY.md).

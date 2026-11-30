@@ -261,8 +261,8 @@ function WritingStyle({
           </label>
         </details>
         <p className="small">
-          Analysis happens on this Mac. Only the traits you choose to save are
-          retained.
+          Analysis happens on this computer. Only the traits you choose to save
+          are retained.
         </p>
         <button className="button secondary">
           Learn writing style locally

@@ -69,8 +69,10 @@ function openWindow() {
     show: false,
     title: "Unchud",
     backgroundColor: nativeTheme.shouldUseDarkColors ? "#151524" : "#f5f4fa",
-    titleBarStyle: "hiddenInset",
-    trafficLightPosition: { x: 20, y: 20 },
+    ...(process.platform === "darwin" && {
+      titleBarStyle: "hiddenInset",
+      trafficLightPosition: { x: 20, y: 20 },
+    }),
     webPreferences: {
       preload: join(root, "dist/node/apps/desktop/preload/preload.cjs"),
       nodeIntegration: false,
@@ -512,7 +514,7 @@ if (gotLock) {
             return (await shell.openPath(careerData))
               ? {
                   ok: false,
-                  message: "Finder could not open the local data folder.",
+                  message: "Could not open the local data folder.",
                 }
               : { ok: true };
           }

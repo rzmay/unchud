@@ -1,0 +1,166 @@
+<section class="hero shell" aria-labelledby="hero-heading">
+  <div class="hero-copy">
+    <h1 id="hero-heading">Get a job<span>.</span></h1>
+    <p class="lede">
+      Unchud is a desktop workspace for your job search. Find openings, tailor
+      your resume, and keep track of where you’ve applied.
+    </p>
+    <a class="button primary" href="#download">Download Unchud</a>
+    <p class="availability">macOS &middot; Windows and Linux previews</p>
+  </div>
+  <figure class="preview">
+    <div class="preview-window">
+      <img
+        src="/workspace.png"
+        width="2500"
+        height="1740"
+        alt="Unchud desktop app showing the guided setup for a first job search"
+        fetchpriority="high"
+      />
+    </div>
+  </figure>
+</section>
+
+<section
+  class="workflow shell"
+  id="features"
+  aria-labelledby="features-heading"
+>
+  <header class="section-heading">
+    <h2 id="features-heading">One place for your job search.</h2>
+  </header>
+  <div class="workflow-grid">
+    <article>
+      <h3>Find roles worth a closer look.</h3>
+      <p>
+        Save your search criteria, check public Greenhouse listings, and see how
+        each one matches your priorities.
+      </p>
+    </article>
+    <article>
+      <h3>Start with what you’ve done.</h3>
+      <p>
+        Keep your original resume, portfolio, and verified experience together.
+        Use them to prepare tailored resumes, profiles, and cover letters.
+      </p>
+    </article>
+    <article>
+      <h3>See where things stand.</h3>
+      <p>
+        Review your applications and past searches. Connect Gmail to review
+        application messages or Calendar to check interview availability.
+      </p>
+    </article>
+  </div>
+  <div class="local-note">
+    <p>
+      <strong>Your workspace stays on your computer.</strong> AI features use a
+      local model through Ollama.
+    </p>
+    <a href="/privacy">Read the privacy policy</a>
+  </div>
+</section>
+
+<section class="happening shell" aria-labelledby="happening-heading">
+  <div class="happening-copy">
+    <h2 id="happening-heading">Call your happening guy.</h2>
+    <p>
+      When you’re ready to make a move, open a campaign and compare listings
+      against what you want from your next role.
+    </p>
+  </div>
+  <figure class="campaign-preview">
+    <canvas
+      class="site-particles"
+      width="300"
+      height="118"
+      aria-hidden="true"
+    ></canvas>
+    <div class="preview-window">
+      <img
+        src="/campaigns.png"
+        width="2500"
+        height="1740"
+        alt="Campaign editor with job search criteria, a saved campaign, and its run history"
+        loading="lazy"
+      />
+    </div>
+  </figure>
+</section>
+
+<section class="open-source shell" aria-labelledby="open-source-heading">
+  <div>
+    <h2 id="open-source-heading">We're <em>all</em> gonna make it</h2>
+    <p>
+      We’re building Unchud as an open-source project. Explore the code, report
+      a bug, or help shape what comes next.
+    </p>
+  </div>
+  <a class="button" href="https://github.com/rzmay/unchud"
+    >View the source on GitHub</a
+  >
+</section>
+
+<section class="download-band" id="download" aria-labelledby="download-heading">
+  <div class="shell">
+    <header class="section-heading">
+      <h2 id="download-heading">Download Unchud.</h2>
+      <p>
+        Choose the build for your computer. Windows and Linux are previews with
+        manual Ollama setup and limited runtime tooling.
+      </p>
+    </header>
+    <div class="download-grid">
+      <article class="platform">
+        <div>
+          <h3>macOS</h3>
+          <p>Apple Silicon &middot; macOS 14 or later</p>
+        </div>
+        <a
+          class="button"
+          data-file="Unchud-mac-arm64.dmg"
+          data-platform="macOS"
+          href="https://github.com/rzmay/unchud/releases"
+          >Check macOS releases</a
+        >
+      </article>
+      <article class="platform">
+        <div>
+          <h3>Windows</h3>
+          <p>x64 &middot; Preview</p>
+        </div>
+        <a
+          class="button"
+          data-file="Unchud-windows-x64.exe"
+          data-platform="Windows"
+          href="https://github.com/rzmay/unchud/releases"
+          >Check Windows releases</a
+        >
+      </article>
+      <article class="platform">
+        <div>
+          <h3>Linux</h3>
+          <p>x64 &middot; AppImage preview</p>
+        </div>
+        <a
+          class="button"
+          data-file="Unchud-linux-x64.AppImage"
+          data-platform="Linux"
+          href="https://github.com/rzmay/unchud/releases"
+          >Check Linux releases</a
+        >
+      </article>
+    </div>
+    <p class="release-note" id="release-status" aria-live="polite"></p>
+    <details class="install-help">
+      <summary>Opening Unchud on macOS</summary>
+      <p>
+        This build is unnotarized. Open the DMG, drag Unchud to Applications,
+        and try opening it. If macOS blocks it and you trust the download, go to
+        <strong>System Settings → Privacy &amp; Security → Open Anyway</strong>.
+        Managed Macs may restrict this option.
+      </p>
+      <a href="https://support.apple.com/en-us/102445">Apple’s instructions</a>
+    </details>
+  </div>
+</section>

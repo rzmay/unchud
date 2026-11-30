@@ -154,6 +154,7 @@ export class Installations {
     );
 
   async detect(signal: AbortSignal): Promise<Binaries> {
+    if (process.platform === "win32") return {};
     const search = await searchPaths();
     const probe = async (file: string, args: string[]) =>
       run(

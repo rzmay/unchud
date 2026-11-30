@@ -32,9 +32,9 @@ Before distributing Gmail access, complete Google’s production verification fo
 
 ### Publish the verification pages
 
-The repository contains the [homepage](index.md), [privacy policy](privacy.md), and [terms of use](terms.md). After pushing to `rzmay/unchud`, open **Settings → Pages** and set **Deploy from a branch** to **main** and **/docs**. GitHub Pages normally serves the project at `https://rzmay.github.io/unchud/`, with the policy at `privacy.html` and terms at `terms.html`.
+The [website app](../apps/web) serves the homepage, [privacy policy](privacy.md), and [terms of use](terms.md). Deploy it to Vercel at `unchud.rzmay.com`. Configure the homepage at `/`, the privacy policy at `/privacy`, and the terms at `/terms`.
 
-Before submitting in Google Auth Platform, verify ownership of the domain used for all three URLs in Search Console. A custom domain that you control can point to the same GitHub Pages site and gives you control of DNS verification. Use the resulting public homepage, policy, and terms URLs in **Branding**, and add your support email. [GitHub Pages publishing](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site) · [GitHub Pages custom domains](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site) · [Google brand verification](https://developers.google.com/identity/verification/authentication-verification)
+Verify `rzmay.com` in Search Console using the Google account associated with the Cloud project. Add the public URLs and your support email under **Branding**. [Deployment steps](distribution.md) · [Google brand verification](https://developers.google.com/identity/verification/authentication-verification)
 
 ## Review Gmail application messages
 

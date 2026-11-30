@@ -153,12 +153,13 @@ function GoogleConnection({
           </label>
           <p className="small">
             Sign in through your system browser. Unchud stores the authorized
-            refresh token encrypted with macOS Keychain protection.
+            refresh token encrypted using your operating system’s secure
+            storage.
           </p>
           <button className="button primary">Continue to Google</button>
         </form>
       </details>
-      {connected && <p className="small">Connection saved on this Mac.</p>}
+      {connected && <p className="small">Connection saved on this computer.</p>}
     </div>
   );
 }

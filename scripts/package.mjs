@@ -8,6 +8,34 @@ const manifest = JSON.parse(
   await readFile(new URL("../package.json", import.meta.url), "utf8"),
 );
 const config = manifest.build;
+const platform = {
+  darwin: { id: "mac", target: "dmg", platform: Platform.MAC, arch: "arm64" },
+  win32: {
+    id: "windows",
+    target: "nsis",
+    platform: Platform.WINDOWS,
+    arch: "x64",
+  },
+  linux: {
+    id: "linux",
+    target: "AppImage",
+    platform: Platform.LINUX,
+    arch: "x64",
+  },
+}[process.platform];
+if (!platform || process.arch !== platform.arch)
+  throw new Error("Build on Apple Silicon macOS, x64 Windows, or x64 Linux.");
+config.artifactName =
+  "Unchud-" + platform.id + "-" + platform.arch + "." + "${ext}";
+config.mac = {
+  ...config.mac,
+  identity: "-",
+  hardenedRuntime: false,
+  notarize: false,
+};
+config.win = { icon: config.mac.icon };
+config.linux = { icon: config.mac.icon, category: "Office" };
+config.files.push("!dist/renderer/brand/unchud_reference.jpg");
 const input = process.env.UNCHUD_GOOGLE_DESKTOP_CLIENT_FILE;
 const client = input ? await readOAuthClient(input) : undefined;
 const staging = client
@@ -31,7 +59,10 @@ try {
   }
 
   await build({
-    targets: Platform.MAC.createTarget(["dmg"], Arch.arm64),
+    targets: platform.platform.createTarget(
+      [platform.target],
+      Arch[platform.arch],
+    ),
     publish: "never",
     config,
   });

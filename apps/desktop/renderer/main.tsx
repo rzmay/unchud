@@ -137,6 +137,11 @@ function App() {
       model.digest === snapshot.selectedDigest,
   );
   const verified = Boolean(selected && snapshot?.agent);
+  const portableRuntime =
+    snapshot &&
+    (snapshot.hardware.platform !== "darwin" ||
+      snapshot.hardware.arch !== "arm64" ||
+      Number(snapshot.hardware.version.split(".")[0]) < 14);
   const titles = {
     setup: "Local runtime",
     models: "Models",
@@ -276,7 +281,7 @@ function App() {
                 </h1>
                 <p>
                   {view === "setup"
-                    ? "Connect Ollama and OpenClaw, choose a model, and verify that your Mac can run it locally."
+                    ? "Connect a local model to draft profiles and tailor resumes."
                     : view === "models"
                       ? "Choose the model Unchud uses for local inference and review its benchmark results."
                       : "Inspect your machine, runtime versions, and service ownership."}
@@ -341,17 +346,29 @@ function App() {
                     <Step
                       Icon={Box}
                       title="Connect local runtimes"
-                      detail="Detect or install Ollama, Node.js, and OpenClaw."
-                      done={!!runtimesReady}
+                      detail={
+                        portableRuntime
+                          ? "Install and start Ollama separately, then refresh to detect it on this computer."
+                          : "Detect or install Ollama, Node.js, and OpenClaw."
+                      }
+                      done={portableRuntime ? !!ready : !!runtimesReady}
                     >
                       <button
                         className="button primary"
                         disabled={!!busy}
                         onClick={() =>
-                          void invoke({ type: "provision", approved: true })
+                          void invoke(
+                            portableRuntime
+                              ? { type: "inspect" }
+                              : { type: "provision", approved: true },
+                          )
                         }
                       >
-                        {runtimesReady ? "Repair runtime" : "Set up runtime"}
+                        {portableRuntime
+                          ? "Refresh Ollama"
+                          : runtimesReady
+                            ? "Repair runtime"
+                            : "Set up runtime"}
                         <ArrowRight size={15} />
                       </button>
                     </Step>
@@ -363,7 +380,7 @@ function App() {
                           ? selected.name
                           : snapshot?.recommended
                             ? `Recommended · ${snapshot.recommended}`
-                            : "Select a local model that fits your Mac."
+                            : "Select a local model that fits your computer."
                       }
                       done={!!selected}
                     >
@@ -726,7 +743,7 @@ function HardwarePanel({ snapshot }: { snapshot?: Snapshot }) {
   return (
     <section className="panel inset hardware">
       <div className="panel-heading compact">
-        <h2>This Mac</h2>
+        <h2>{hw?.platform === "darwin" ? "This Mac" : "This computer"}</h2>
         <Cpu size={19} />
       </div>
       {hw ? (

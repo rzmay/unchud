@@ -8,6 +8,7 @@
   "main": "dist/node/apps/desktop/main/main.js",
   "workspaces": [
     "apps/desktop",
+    "apps/web",
     "packages/runtime",
     "packages/career"
   ],
@@ -19,6 +20,7 @@
   "scripts": {
     "dev": "npm run build && env -u ELECTRON_RUN_AS_NODE electron .",
     "build": "tsc -p tsconfig.node.json && vite build",
+    "build:web": "npm run build --workspace @unchud/web",
     "package": "npm run build && node scripts/package.mjs",
     "lint": "eslint .",
     "format": "prettier --write .",

@@ -1,0 +1,81 @@
+name: Build desktop release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Package ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            runner: macos-15
+            asset: Unchud-mac-arm64.dmg
+            executable: release/mac-arm64/Unchud.app/Contents/MacOS/Unchud
+            smoke: npx --no-install playwright test -g "guides a first-time user"
+          - name: Windows
+            runner: windows-latest
+            asset: Unchud-windows-x64.exe
+            executable: release/win-unpacked/Unchud.exe
+            smoke: npx --no-install playwright test -g "guides a first-time user"
+          - name: Linux
+            runner: ubuntu-latest
+            asset: Unchud-linux-x64.AppImage
+            executable: release/linux-unpacked/unchud
+            smoke: xvfb-run -a npx --no-install playwright test -g "guides a first-time user"
+
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.22.3
+          cache: npm
+      - run: npm ci
+      - name: Check release tag
+        run: node -e "if (process.env.GITHUB_REF_NAME !== 'v' + require('./package.json').version) throw Error('Set the package version to match this release tag')"
+      - run: npm run package
+      - name: Check macOS package
+        if: runner.os == 'macOS'
+        run: |
+          codesign --verify --deep --strict release/mac-arm64/Unchud.app
+          hdiutil verify "release/${{ matrix.asset }}"
+      - name: Smoke test packaged app
+        env:
+          UNCHUD_E2E_EXECUTABLE: ${{ github.workspace }}/${{ matrix.executable }}
+        run: ${{ matrix.smoke }}
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ${{ matrix.name }}
+          path: release/${{ matrix.asset }}
+          if-no-files-found: error
+
+  draft:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          path: installers
+          merge-multiple: true
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd installers
+          sha256sum Unchud-* > SHA256SUMS.txt
+          if existing=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft); then
+            test "$existing" = true || { echo "This release has already been published."; exit 1; }
+            gh release upload "$GITHUB_REF_NAME" Unchud-* SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" Unchud-* SHA256SUMS.txt \
+              --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes
+          fi
