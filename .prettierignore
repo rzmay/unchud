@@ -15,3 +15,6 @@ playwright-report
 .agents/skills/caveman
 .agents/skills/ponytail
 .agents/skills/reduce-tokens
+
+.local
+/google_client_secret.json

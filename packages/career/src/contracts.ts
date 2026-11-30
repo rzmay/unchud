@@ -1,5 +1,15 @@
 import { z } from "zod";
 import {
+  portfolioItem,
+  writingProfile,
+  type Media,
+  type PortfolioItem,
+  type WritingProfile,
+} from "./portfolio.js";
+import { profileInput, profileDraft } from "./profile-builder.js";
+import { resumeRequest, type Variant } from "./resume-render.js";
+import { platformId } from "./sources.js";
+import {
   freeBusyInput,
   gmailSearch,
   googleClient,
@@ -36,6 +46,54 @@ const id = z.uuid();
 const skill = z.string().min(1).max(400);
 const url = z.string().trim().min(1).max(500);
 export const careerRequest = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("connectGoogleFile"), kind: googleKind }),
+  z.object({
+    type: z.literal("savePortfolio"),
+    id: z.uuid().optional(),
+    record: portfolioItem,
+    original: z.string().max(8000),
+  }),
+  z.object({
+    type: z.literal("structurePortfolio"),
+    original: z.string().trim().min(5).max(8000),
+  }),
+  z.object({
+    type: z.literal("attachCareerMedia"),
+    recordId: z.uuid().nullable(),
+  }),
+  z.object({ type: z.literal("viewCareerMedia"), id: z.uuid() }),
+  z.object({ type: z.literal("exportMaster") }),
+  z.object({
+    type: z.literal("learnWriting"),
+    posts: z.array(z.string().trim().min(1).max(3000)).max(8),
+    useSent: z.boolean(),
+  }),
+  z.object({
+    type: z.literal("saveWriting"),
+    style: writingProfile,
+    emailCount: z.number().int().min(0).max(8),
+    postCount: z.number().int().min(0).max(8),
+  }),
+  z.object({ type: z.literal("clearWriting") }),
+  z.object({ type: z.literal("draftProfile"), options: profileInput }),
+  z.object({ type: z.literal("openProfileSignup"), platform: platformId }),
+  z.object({ type: z.literal("installResumeRenderer") }),
+  z.object({
+    type: z.literal("prepareCampaignResume"),
+    runId: z.uuid(),
+    jobId: z.string().min(1).max(120),
+  }),
+  z.object({
+    type: z.literal("generateResume"),
+    options: resumeRequest,
+    preview: z.boolean(),
+  }),
+  z.object({ type: z.literal("viewVariant"), id: z.uuid() }),
+  z.object({
+    type: z.literal("exportVariant"),
+    id: z.uuid(),
+    format: z.enum(["pdf", "yaml"]),
+  }),
   z.object({ type: z.literal("list") }),
   z.object({ type: z.literal("googleStatus") }),
   z.object({
@@ -148,12 +206,18 @@ export const careerRequest = z.discriminatedUnion("type", [
     type: z.literal("draftCorrespondence"),
     situation: z.string().trim().min(3).max(1800),
     useFacts: z.boolean(),
-    kind: z.enum(["email", "cover-letter"]).default("email"),
+    kind: z
+      .enum(["email", "cover-letter", "application-answer"])
+      .default("email"),
   }),
 ]);
 
 export type CareerRequest = z.infer<typeof careerRequest>;
 export type CareerState = {
+  portfolio: PortfolioItem[];
+  media: Media[];
+  variants: Variant[];
+  writing: WritingProfile | null;
   resumes: Resume[];
   campaigns: Campaign[];
   runs: Run[];
@@ -173,6 +237,12 @@ export type CareerReply =
       ok: true;
       google?: { gmail: boolean; calendar: boolean };
       messages?: MailCandidate[];
+      portfolioDraft?: z.infer<typeof portfolioItem>;
+      writingPreview?: WritingProfile;
+      profileDraft?: z.infer<typeof profileDraft>;
+      variant?: Variant;
+      recommendedOriginal?: { name: string; id: string };
+      mediaPreview?: string;
       availability?: Slot[];
       helper?: HelperResult;
       state?: CareerState;

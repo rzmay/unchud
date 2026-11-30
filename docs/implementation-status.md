@@ -26,5 +26,9 @@ Pinned developer tooling covers frontend design, native verification, security r
 
 1. Move recurring work into a durable macOS worker with restart recovery, per-platform task isolation, and scoped authentication interventions.
 2. Add incremental Gmail cursors and persistent platform adapters. Keep email sends, calendar writes, and application submissions behind separate policy checks and durable outcome reconciliation.
-3. Extend the resume library with verified source extraction, separate generated variants, document compilation, and a reviewable evidence trail.
+3. Extend resume reference extraction and document validation beyond the supported approximations. Add authorized account adapters where the platform provides a supported integration.
 4. Expand the reviewed skill catalog and add additional source installers only after equivalent validation, preview, and rollback tests exist. Add hosted inference behind explicit per-task disclosure and budget controls.
+
+## Profile, resume, and visual identity addendum
+
+Portfolio records, writing traits, generated variants, and profile source links share the existing career database. The app learns writing traits locally from selected work-related sent mail and user-provided networking posts. Profile publication happens through browser handoff. RenderCV PDF generation is shared by manual and campaign entry points. The app includes six presets, preserves originals, and exports editable YAML. It uses a bounded approximation of uploaded resume style. Arbitrary LaTeX compilation and authenticated account creation or publication are outstanding. The supplied icon and its color palette are included in the packaged theme. [User guide](profile-and-resumes.md)

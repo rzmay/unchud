@@ -1,9 +1,10 @@
+import { ResumeGenerator } from "./resume-generator.js";
 import { useState } from "react";
 import type { CareerState } from "../../../../packages/career/src/contracts.js";
 import { Plus, ShieldCheck } from "lucide-react";
 import { Panel, dateLabel, submit, value, type Send } from "./forms.js";
 
-export function Resumes({ state, send }: { state: CareerState; send: Send }) {
+function ResumeOriginals({ state, send }: { state: CareerState; send: Send }) {
   const [selected, setSelected] = useState("");
   const resume = state.resumes.find(({ id }) => id === selected);
   return (
@@ -82,5 +83,38 @@ export function Resumes({ state, send }: { state: CareerState; send: Send }) {
         </Panel>
       )}
     </div>
+  );
+}
+
+export function Resumes({ state, send }: { state: CareerState; send: Send }) {
+  const [view, setView] = useState("originals");
+  return (
+    <>
+      <div
+        className="inline-actions tabs"
+        role="group"
+        aria-label="Resume workflow"
+      >
+        <button
+          className="button secondary"
+          aria-pressed={view === "originals"}
+          onClick={() => setView("originals")}
+        >
+          Originals
+        </button>
+        <button
+          className="button secondary"
+          aria-pressed={view === "generate"}
+          onClick={() => setView("generate")}
+        >
+          Generate and export
+        </button>
+      </div>
+      {view === "originals" ? (
+        <ResumeOriginals state={state} send={send} />
+      ) : (
+        <ResumeGenerator state={state} send={send} />
+      )}
+    </>
   );
 }

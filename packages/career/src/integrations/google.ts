@@ -334,6 +334,68 @@ export class GoogleIntegration {
     return candidates;
   }
 
+  async sentWritingSamples() {
+    const url = new URL(
+      "https://gmail.googleapis.com/gmail/v1/users/me/messages",
+    );
+    url.searchParams.set("labelIds", "SENT");
+    url.searchParams.set(
+      "q",
+      "{subject:project subject:application subject:interview subject:meeting subject:feedback subject:proposal}",
+    );
+    url.searchParams.set("maxResults", "8");
+    const response = z
+      .object({
+        messages: z
+          .array(z.object({ id: z.string().regex(/^[\w-]{1,100}$/) }))
+          .max(8)
+          .default([]),
+      })
+      .parse(await this.api("gmail", url));
+    const node = z.object({
+      mimeType: z.string().optional(),
+      filename: z.string().optional(),
+      body: z.object({ data: z.string().max(150000).optional() }).optional(),
+      parts: z.array(z.unknown()).optional(),
+    });
+    const plaintext = (input: unknown, depth = 0): string => {
+      if (depth > 5) return "";
+      const part = node.safeParse(input);
+      if (
+        !part.success ||
+        part.data.filename ||
+        part.data.mimeType === "message/rfc822"
+      )
+        return "";
+      if (part.data.mimeType === "text/plain" && part.data.body?.data)
+        return Buffer.from(part.data.body.data, "base64url")
+          .toString("utf8")
+          .slice(0, 3500);
+      return (
+        (part.data.parts ?? [])
+          .slice(0, 20)
+          .map((item) => plaintext(item, depth + 1))
+          .find(Boolean) ?? ""
+      );
+    };
+    return Promise.all(
+      response.messages.map(async ({ id }) => {
+        const detail = new URL(
+          `https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}`,
+        );
+        detail.searchParams.set("format", "full");
+        detail.searchParams.set(
+          "fields",
+          "payload(mimeType,filename,body(data),parts)",
+        );
+        const result = z
+          .object({ payload: z.unknown() })
+          .parse(await this.api("gmail", detail));
+        return plaintext(result.payload);
+      }),
+    );
+  }
+
   async availability(input: z.infer<typeof freeBusyInput>) {
     const start = Date.parse(input.start);
     const end = Date.parse(input.end);

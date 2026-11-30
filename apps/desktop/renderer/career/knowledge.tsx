@@ -142,7 +142,9 @@ export function KnowledgeView({
                 kind:
                   value(data, "kind") === "cover-letter"
                     ? "cover-letter"
-                    : "email",
+                    : value(data, "kind") === "application-answer"
+                      ? "application-answer"
+                      : "email",
               });
               if (result?.draft) setDraft(result.draft);
             })}
@@ -152,6 +154,7 @@ export function KnowledgeView({
               <select name="kind">
                 <option value="email">Professional email</option>
                 <option value="cover-letter">Cover letter</option>
+                <option value="application-answer">Application answer</option>
               </select>
             </label>
             <label>

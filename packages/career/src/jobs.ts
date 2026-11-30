@@ -88,6 +88,7 @@ export class GreenhouseJobs {
     board: string,
     filters: Filters,
     history: Application[],
+    applicantSkills: string[] = [],
   ): Promise<JobSearch> {
     const jobs = await this.list(board);
     const seen = new Set<string>();
@@ -95,7 +96,9 @@ export class GreenhouseJobs {
       const key = String(job.internal_job_id ?? job.id);
       if (seen.has(key)) return [];
       seen.add(key);
-      return [evaluateJob(board, job, filters, history, new Date())];
+      return [
+        evaluateJob(board, job, filters, history, new Date(), applicantSkills),
+      ];
     });
     const order = { eligible: 0, review: 1, excluded: 2 } as const;
     results.sort(
@@ -121,6 +124,7 @@ function evaluateJob(
   filters: Filters,
   history: Application[],
   now: Date,
+  applicantSkills: string[],
 ): JobEvaluation {
   const employer = job.company_name ?? board;
   const location = job.location.name;
@@ -221,6 +225,7 @@ function evaluateJob(
   )
     unknown.push("Verify employment terms");
   const weighted = [
+    [match(text, applicantSkills), 2, "Matches skills in your career record"],
     [match(job.title, filters.roles), 4, "Desired title"],
     [match(location, filters.preferredLocations), 3, "Preferred location"],
     [match(employer, filters.preferredEmployers), 2, "Preferred employer"],

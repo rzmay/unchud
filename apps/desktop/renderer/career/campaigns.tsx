@@ -182,6 +182,11 @@ export function Campaigns({ state, send }: { state: CareerState; send: Send }) {
   }>();
   const [prompt, setPrompt] = useState("");
   const [saved, setSaved] = useState("");
+  const [prepared, setPrepared] = useState<{
+    job: string;
+    text: string;
+    variantId?: string;
+  }>();
   const [board, setBoard] = useState("");
   const form = useRef<HTMLFormElement>(null);
   const [revision, setRevision] = useState(0);
@@ -424,6 +429,50 @@ export function Campaigns({ state, send }: { state: CareerState; send: Send }) {
                       >
                         Open public listing
                       </button>
+                      {job.verdict !== "excluded" && (
+                        <button
+                          className="button secondary"
+                          onClick={async () => {
+                            const result = await send({
+                              type: "prepareCampaignResume",
+                              runId: run.id,
+                              jobId: job.id,
+                            });
+                            if (result?.variant)
+                              setPrepared({
+                                job: job.id,
+                                text: "Resume variant saved.",
+                                variantId: result.variant.id,
+                              });
+                            if (result?.recommendedOriginal)
+                              setPrepared({
+                                job: job.id,
+                                text: `Reuse original: ${result.recommendedOriginal.name}`,
+                              });
+                          }}
+                        >
+                          Prepare resume
+                        </button>
+                      )}
+                      {prepared?.job === job.id && (
+                        <p className="small" role="status">
+                          {prepared.text}
+                          {prepared.variantId && (
+                            <button
+                              className="button secondary"
+                              onClick={() =>
+                                void send({
+                                  type: "viewVariant",
+                                  id: prepared.variantId!,
+                                })
+                              }
+                            >
+                              {" "}
+                              Open PDF
+                            </button>
+                          )}
+                        </p>
+                      )}
                     </article>
                   ))}
                   <details>

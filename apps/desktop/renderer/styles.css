@@ -2,39 +2,43 @@
 
 :root {
   color-scheme: dark;
-  --base: #121411;
-  --rail: #171a15;
-  --panel: #1b1e18;
-  --raised: #24281f;
-  --line: #32372b;
-  --text: #eff1e9;
-  --sub: #aeb7a5;
-  --muted: #929d88;
-  --accent: #dcfc9f;
-  --on-accent: #1c290f;
-  --accent-surface: #303b23;
-  --accent-text: #dcfc9f;
-  --warn: #ffd18f;
-  --warn-surface: #382d1e;
+  --base: #151524;
+  --rail: #191a30;
+  --panel: #202139;
+  --raised: #282b44;
+  --line: #383b5a;
+  --text: #f4f1fc;
+  --sub: #c3bfd7;
+  --muted: #aaa9c5;
+  --accent: #d1c3ff;
+  --on-accent: #29284e;
+  --accent-surface: #343056;
+  --accent-text: #d1c3ff;
+  --spark: #ff8b58;
+  --spark-alt: #eb9ec0;
+  --warn: #ffbd9d;
+  --warn-surface: #402e38;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 14px;
 }
 :root[data-theme="light"] {
   color-scheme: light;
-  --base: #f7f8f2;
-  --rail: #eef1e7;
+  --base: #f5f4fa;
+  --rail: #edeaf7;
   --panel: #fff;
-  --raised: #f0f3eb;
-  --line: #d9e0d1;
-  --text: #182019;
-  --sub: #475445;
-  --muted: #52644f;
-  --accent: #355714;
+  --raised: #f1eef8;
+  --line: #dcd7ea;
+  --text: #252643;
+  --sub: #52516d;
+  --muted: #575475;
+  --accent: #54449e;
   --on-accent: #fff;
-  --accent-surface: #e6efd8;
-  --accent-text: #355714;
-  --warn: #734710;
-  --warn-surface: #fff0d7;
+  --accent-surface: #e9e2fa;
+  --accent-text: #54449e;
+  --spark: #b85631;
+  --spark-alt: #9964b8;
+  --warn: #833f25;
+  --warn-surface: #ffede4;
 }
 body {
   margin: 0;
@@ -611,4 +615,45 @@ summary {
 }
 .multi .check-label {
   margin: 2px 0;
+}
+
+.brand .mark {
+  background: transparent;
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  border-radius: 0;
+}
+
+.setup-intro {
+  position: relative;
+}
+.brand-particles {
+  position: absolute;
+  width: min(230px, 24%);
+  height: auto;
+  right: 0;
+  top: -12px;
+  opacity: 0.8;
+  pointer-events: none;
+}
+.particle-pref {
+  margin: 4px 10px 0;
+  display: flex;
+  gap: 8px;
+  color: var(--sub);
+  font-size: 12px;
+}
+@media (max-width: 1170px), (prefers-reduced-motion: reduce) {
+  .brand-particles {
+    visibility: hidden;
+  }
+}
+
+.career-media {
+  max-width: min(100%, 280px);
+  max-height: 220px;
+  margin: 12px 0;
+  object-fit: contain;
+  border-radius: 10px;
 }

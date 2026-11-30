@@ -39,6 +39,22 @@ export const catalog: CatalogEntry[] = [
     license: "Bundled with Unchud",
   },
   {
+    name: "rendercv",
+    description:
+      "Official documentation for RenderCV templates and structured resume generation.",
+    publisher: "RenderCV",
+    stage: "resume",
+    baseline: false,
+    keywords: ["resume", "engineering", "research"],
+    license: "Upstream",
+    source: {
+      owner: "rendercv",
+      repository: "rendercv-skill",
+      ref: "fc14e727b2d4a36c612ef0989726bd18411218d7",
+      path: "skills/rendercv/SKILL.md",
+    },
+  },
+  {
     name: "cover-letter-writer",
     description:
       "Draft evidence-based cover letters using supplied achievements and role information.",

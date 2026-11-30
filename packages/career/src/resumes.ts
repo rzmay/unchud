@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { mkdir, open, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, open, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
+import { PDFDocument } from "pdf-lib";
 import type { CareerStore } from "./store.js";
 
 export const resumeFormats = [".pdf", ".docx", ".txt", ".md", ".tex"] as const;
@@ -109,6 +110,39 @@ export class ResumeLibrary {
       throw error;
     }
     await rm(staged, { force: true });
+  }
+
+  async styleReference(id: string) {
+    const item = this.list().find((record) => record.id === id);
+    if (!item) return undefined;
+    const data = await readFile(this.path(item));
+    if (item.format === ".tex") {
+      const source = data.toString("utf8");
+      const classes =
+        source.match(/\\documentclass(?:\[[^\]]*\])?\{[\w-]+\}/g) ?? [];
+      const packages =
+        source.match(/\\usepackage(?:\[[^\]]*\])?\{[\w,-]+\}/g)?.slice(0, 12) ??
+        [];
+      return [item.notes, ...classes, ...packages].join("\n").slice(0, 1800);
+    }
+    if (item.format === ".pdf") {
+      try {
+        const pdf = await PDFDocument.load(data);
+        const page = pdf.getPage(0).getSize();
+        return [
+          item.notes,
+          `Reference page: ${Math.round(page.width)} × ${Math.round(page.height)} points.`,
+          Math.abs(page.width - 595) < 4 && Math.abs(page.height - 842) < 4
+            ? "Paper size: A4"
+            : Math.abs(page.width - 612) < 4 && Math.abs(page.height - 792) < 4
+              ? "Paper size: US Letter"
+              : "",
+        ].join("\n");
+      } catch {
+        return item.notes;
+      }
+    }
+    return item.notes;
   }
 
   private path(resume: Resume) {

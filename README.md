@@ -15,7 +15,7 @@ Unchud targets Apple Silicon Macs running macOS 14 or later. Open the Apple Sili
 ## Run your first search
 
 1. Add verified facts and saved answers in **Applicant profile**. Paste resume or profile text under **Profile sources** to queue links. Confirm ownership before retrieving a public page. LinkedIn and Handshake currently use a manual handoff.
-2. Import original documents in **Resumes**. Unchud stores byte-identical copies and keeps notes separate.
+2. Import original documents in **Resumes**. Unchud stores byte-identical originals. Use **Generate and export** for tailored PDF and editable YAML variants.
 3. Create a campaign under **Campaigns**. Enter explicit filters or preview a local model's suggested changes. Choose **Apply to editor**, then save the default campaign or a separate run snapshot.
 4. Enter a public Greenhouse board token and select **Search public jobs**. Open the resulting run snapshot to see ranked listings, exclusions, checks still needed, and source URLs. A search reads listings and records a local result.
 5. Use **Applications** to record prior applications or import structured events. Use **Knowledge** to save notes, draft correspondence, or query a supported record through the local helper.
@@ -24,6 +24,8 @@ Unchud targets Apple Silicon Macs running macOS 14 or later. Open the Apple Sili
 ![Campaign editor and saved run snapshots](docs/images/campaigns.png)
 
 The app uses local inference and local storage for career data. Public website refreshes, job-board reads, skill updates, and runtime downloads connect to their respective external services. Optional Google connections support reviewing Gmail history and checking Calendar availability. See [Google setup](docs/google.md) and the [implementation status](docs/implementation-status.md) for remaining background scheduling, hosted inference, and submission work.
+
+Use **Portfolio** to build an editable master career record. In **Applicant profile → Profile sources**, link an account or draft a new profile first. You can learn a reusable writing style from selected sent mail and posts you authored. [Profile, portfolio, and resume guide](docs/profile-and-resumes.md)
 
 ## Develop
 

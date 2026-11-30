@@ -1,3 +1,4 @@
+import { Portfolio } from "./career/portfolio.js";
 import { useEffect, useRef, useState } from "react";
 import { CircleAlert, Loader2 } from "lucide-react";
 import type {
@@ -25,7 +26,8 @@ export type CareerView =
   | "knowledge"
   | "skills"
   | "resumes"
-  | "integrations";
+  | "integrations"
+  | "portfolio";
 
 export const careerTitles: Record<CareerView, string> = {
   campaigns: "Campaigns",
@@ -35,8 +37,11 @@ export const careerTitles: Record<CareerView, string> = {
   skills: "Runtime skills",
   resumes: "Resumes",
   integrations: "Integrations",
+  portfolio: "Portfolio",
 };
 const subtitles: Record<CareerView, string> = {
+  portfolio:
+    "Build a source of truth for your experience, projects, and accomplishments.",
   integrations:
     "Review application messages and find interview availability through optional, read-only Google connections.",
   campaigns:
@@ -87,7 +92,10 @@ export function Career({ view }: { view: CareerView }) {
     busy === "draftCorrespondence" ||
     busy === "askHelper" ||
     busy === "extractProfileText" ||
-    busy === "extractProfileSnapshot";
+    busy === "extractProfileSnapshot" ||
+    busy === "structurePortfolio" ||
+    busy === "draftProfile" ||
+    busy === "learnWriting";
 
   return (
     <>
@@ -124,6 +132,7 @@ export function Career({ view }: { view: CareerView }) {
         <fieldset disabled={!!busy} className="career-forms">
           {view === "campaigns" && <Campaigns state={state} send={send} />}
           {view === "profile" && <Profile state={state} send={send} />}
+          {view === "portfolio" && <Portfolio state={state} send={send} />}
           {view === "applications" && (
             <Applications state={state} send={send} />
           )}

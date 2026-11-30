@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { portfolioItem, type PortfolioInput } from "./portfolio.js";
 import { factInput, normalize } from "./records.js";
 import { validateFilters, type Campaign } from "./campaigns.js";
 import type { CareerState } from "./contracts.js";
@@ -9,6 +10,7 @@ export const helperIntent = z.discriminatedUnion("action", [
     action: z.literal("query"),
     collection: z.enum([
       "facts",
+      "portfolio",
       "answers",
       "applications",
       "knowledge",
@@ -18,6 +20,12 @@ export const helperIntent = z.discriminatedUnion("action", [
     keyword: z.string().max(160),
   }),
   z.strictObject({ action: z.literal("fact"), fact: factInput }),
+  z.strictObject({ action: z.literal("portfolio"), record: portfolioItem }),
+  z.strictObject({
+    action: z.literal("editPortfolio"),
+    name: z.string().min(1).max(280),
+    patch: portfolioItem.partial(),
+  }),
   z.strictObject({
     action: z.literal("minCompensation"),
     campaign: z.string().min(1).max(160),
@@ -37,6 +45,13 @@ export type HelperResult = {
   proposal?: { description: string; token: string };
 };
 type Change =
+  | {
+      kind: "portfolio-edit";
+      id: string;
+      updatedAt: string;
+      patch: Partial<PortfolioInput>;
+    }
+  | { kind: "portfolio"; record: PortfolioInput; original: string }
   | { kind: "fact"; fact: z.infer<typeof factInput> }
   | {
       kind: "campaign";
@@ -52,10 +67,13 @@ export class CareerHelper {
     const intent = await this.inference.inferStructured(
       [
         "Parse this user's instruction. Choose query to list matching saved items, fact to propose saving an explicitly supplied fact,",
-        "or minCompensation to propose updating the minimum of a specifically named campaign. If the request is ambiguous, use clarify.",
+        "Choose portfolio to propose one structured project, product, research, education, employment or accomplishment record based only on facts explicitly supplied.",
+        "Use empty strings and arrays for missing information. Use editPortfolio to change a named existing record and omit all unrelated fields from its patch.",
+        "Or choose minCompensation to propose updating the minimum of a specifically named campaign. If the request is ambiguous, use clarify.",
         "Do not use any external tools. Only propose changes explicitly requested by the user.",
         JSON.stringify({
           instruction: prompt,
+          portfolioNames: state.portfolio.map(({ name }) => name).slice(0, 40),
           campaignNames: state.campaigns.map(({ name }) => name).slice(0, 50),
         }),
       ].join("\n"),
@@ -73,6 +91,59 @@ export class CareerHelper {
       return this.propose(
         { kind: "fact", fact: intent.fact },
         `Save ${intent.fact.label}: ${intent.fact.value}`,
+      );
+    }
+    if (intent.action === "editPortfolio") {
+      const matches = state.portfolio.filter(
+        ({ name }) => normalize(name) === normalize(intent.name),
+      );
+      if (
+        matches.length !== 1 ||
+        !normalize(prompt).includes(normalize(intent.name))
+      )
+        return { text: "Give the exact name of the portfolio record to edit." };
+      if (!Object.keys(intent.patch).length)
+        return {
+          text: "State what you want to change on the portfolio record.",
+        };
+      const [match] = matches;
+      return this.propose(
+        {
+          kind: "portfolio-edit",
+          id: match.id,
+          updatedAt: match.updatedAt,
+          patch: intent.patch,
+        },
+        `Update ${match.name} · ${Object.entries(intent.patch)
+          .map(
+            ([key, value]) =>
+              `${key} → ${Array.isArray(value) ? value.join(", ") : value}`,
+          )
+          .join(" · ")}`,
+      );
+    }
+    if (intent.action === "portfolio") {
+      if (!normalize(prompt).includes(normalize(intent.record.name)))
+        return { text: "Include the exact project or experience name." };
+      const details = [
+        intent.record.kind,
+        intent.record.name,
+        intent.record.organization,
+        intent.record.summary,
+        intent.record.description,
+        intent.record.start,
+        intent.record.end,
+        intent.record.duration,
+        ...intent.record.skills,
+        intent.record.responsibilities,
+        intent.record.achievements,
+        intent.record.collaborators,
+        ...intent.record.links,
+        intent.record.notes,
+      ].filter(Boolean);
+      return this.propose(
+        { kind: "portfolio", record: intent.record, original: prompt },
+        "Save portfolio record · " + details.join(" · "),
       );
     }
     const matches = state.campaigns.filter(
@@ -106,6 +177,10 @@ export class CareerHelper {
     state: CareerState,
   ): HelperResult {
     const rowsByCollection = {
+      portfolio: () =>
+        state.portfolio.map(({ name, organization, summary }) =>
+          [name, organization, summary].filter(Boolean).join(" · "),
+        ),
       facts: () =>
         state.facts
           .filter((fact) => fact.verified)

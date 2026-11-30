@@ -19,6 +19,13 @@ import {
 import type { JobSearch } from "./jobs.js";
 import type { Source, SourceSnapshot } from "./sources.js";
 
+import type {
+  Media,
+  PortfolioInput,
+  PortfolioItem,
+  WritingProfile,
+} from "./portfolio.js";
+
 export class CareerStore {
   readonly db: DatabaseSync;
   constructor(path: string) {
@@ -32,7 +39,7 @@ export class CareerStore {
     const version = Number(
       this.db.prepare("PRAGMA user_version").get()?.user_version,
     );
-    if (version > 3)
+    if (version > 4)
       throw new Error(
         "This database was created by a newer version of Unchud.",
       );
@@ -60,6 +67,100 @@ export class CareerStore {
       CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
       PRAGMA user_version = 3;
       COMMIT;`);
+    if (version < 4)
+      this.db.exec(`BEGIN;
+      CREATE TABLE portfolio (id TEXT PRIMARY KEY, data TEXT NOT NULL);
+      CREATE TABLE portfolio_media (id TEXT PRIMARY KEY, record_id TEXT REFERENCES portfolio(id) ON DELETE CASCADE, name TEXT NOT NULL, kind TEXT NOT NULL, content BLOB NOT NULL);
+      CREATE TABLE resume_variants (id TEXT PRIMARY KEY, data TEXT NOT NULL);
+      PRAGMA user_version = 4;
+      COMMIT;`);
+  }
+
+  portfolio() {
+    return this.rows<PortfolioItem>(
+      "SELECT data FROM portfolio ORDER BY rowid DESC",
+    );
+  }
+
+  savePortfolio(
+    value: PortfolioInput,
+    original: string,
+    id: string = randomUUID(),
+    provenance = "Confirmed by user",
+  ) {
+    if (
+      value.start &&
+      value.end &&
+      value.end.toLowerCase() !== "present" &&
+      value.end < value.start
+    )
+      throw new Error("The end date must follow the start.");
+    const previous = this.portfolio().find((item) => item.id === id);
+    const item = {
+      ...value,
+      id,
+      original: previous?.original || original,
+      provenance: previous?.provenance ?? provenance,
+      updatedAt: new Date().toISOString(),
+    };
+    this.db
+      .prepare(
+        "INSERT INTO portfolio VALUES(?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data",
+      )
+      .run(id, JSON.stringify(item));
+    return item;
+  }
+
+  writingProfile(): WritingProfile | null {
+    const row = this.db
+      .prepare("SELECT value FROM settings WHERE key='writingProfile'")
+      .get();
+    return row ? (JSON.parse(String(row.value)) as WritingProfile) : null;
+  }
+
+  saveWritingProfile(profile: WritingProfile | null) {
+    if (!profile) {
+      this.db.prepare("DELETE FROM settings WHERE key='writingProfile'").run();
+      return;
+    }
+    this.db
+      .prepare(
+        "INSERT INTO settings VALUES ('writingProfile',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+      )
+      .run(JSON.stringify(profile));
+  }
+
+  media(): Media[] {
+    return this.db
+      .prepare(
+        "SELECT id,name,kind,record_id AS recordId,length(content) AS bytes FROM portfolio_media ORDER BY rowid DESC",
+      )
+      .all()
+      .map((row) => ({
+        id: String(row.id),
+        name: String(row.name),
+        kind: String(row.kind),
+        recordId: row.recordId === null ? null : String(row.recordId),
+        bytes: Number(row.bytes),
+      }));
+  }
+
+  saveMedia(
+    name: string,
+    kind: string,
+    content: Uint8Array,
+    recordId: string | null,
+  ) {
+    this.db
+      .prepare("INSERT INTO portfolio_media VALUES (?,?,?,?,?)")
+      .run(randomUUID(), recordId, name, kind, content);
+  }
+
+  mediaContent(id: string) {
+    const row = this.db
+      .prepare("SELECT content FROM portfolio_media WHERE id=?")
+      .get(id);
+    return row?.content instanceof Uint8Array ? row.content : null;
   }
 
   transaction<T>(work: () => T): T {

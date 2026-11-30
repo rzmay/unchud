@@ -346,7 +346,7 @@ export class Installations {
   }
 }
 
-async function download(
+export async function download(
   artifact: { url: string; bytes: number; sha256: string },
   to: string,
   signal: AbortSignal,

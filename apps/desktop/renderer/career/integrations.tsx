@@ -69,6 +69,15 @@ function GoogleConnection({
         >
           {connected ? "Reconnect" : "Connect Google"}
         </button>
+        <button
+          className="button secondary"
+          onClick={async () => {
+            const reply = await send({ type: "connectGoogleFile", kind });
+            if (reply?.google) update(reply.google);
+          }}
+        >
+          Use OAuth client file
+        </button>
         {connected && (
           <button
             className="button secondary"

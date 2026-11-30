@@ -1,5 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, session, shell } from "electron";
-import { readFile, stat, writeFile } from "node:fs/promises";
+import { copyFile, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import pino from "pino";
@@ -11,6 +11,15 @@ import {
 import { GoogleIntegration } from "../../../packages/career/src/integrations/google.js";
 import { KeychainVault } from "./google-vault.js";
 import { CareerService } from "../../../packages/career/src/service.js";
+import { constants } from "node:fs";
+import { masterMarkdown } from "../../../packages/career/src/portfolio.js";
+import { profileUrls } from "../../../packages/career/src/profile-builder.js";
+import { RenderCvInstall } from "../../../packages/career/src/rendercv-install.js";
+import {
+  RenderCv,
+  ResumePipeline,
+} from "../../../packages/career/src/resume-render.js";
+import { readCareerMedia, readOAuthClient } from "./creator-files.js";
 import { ResumeLibrary } from "../../../packages/career/src/resumes.js";
 import { SkillService } from "../../../packages/career/src/skill-service.js";
 import { CareerStore } from "../../../packages/career/src/store.js";
@@ -46,7 +55,7 @@ function openWindow() {
     minHeight: 650,
     show: false,
     title: "Unchud",
-    backgroundColor: "#11120f",
+    backgroundColor: "#151524",
     titleBarStyle: "hiddenInset",
     trafficLightPosition: { x: 20, y: 20 },
     webPreferences: {
@@ -104,15 +113,17 @@ async function approveCareer(value: CareerRequest) {
   const message =
     value.type === "sourceState" && value.status === "connected"
       ? "Confirm that this profile belongs to you?"
-      : value.type === "googleDisconnect"
-        ? "Remove this saved Google connection from Unchud?"
-        : value.type === "installSkill"
-          ? "Install these reviewed local instructions?"
-          : value.type === "removeSkill"
-            ? "Remove this skill and its saved revisions?"
-            : value.type === "deleteRecord" || value.type === "removeResume"
-              ? "Delete this local record?"
-              : null;
+      : value.type === "installResumeRenderer"
+        ? "Install the local RenderCV renderer and its isolated Python runtime?"
+        : value.type === "googleDisconnect"
+          ? "Remove this saved Google connection from Unchud?"
+          : value.type === "installSkill"
+            ? "Install these reviewed local instructions?"
+            : value.type === "removeSkill"
+              ? "Remove this skill and its saved revisions?"
+              : value.type === "deleteRecord" || value.type === "removeResume"
+                ? "Delete this local record?"
+                : null;
   if (!message) return true;
   if (!window) return false;
   return (
@@ -190,21 +201,49 @@ if (gotLock) {
           "utf8",
         ),
       );
+      const library = new ResumeLibrary(
+        store,
+        join(app.getPath("userData"), "career", "resumes"),
+      );
       career = new CareerService(
         store,
         skills,
         manager,
         undefined,
         undefined,
-        new ResumeLibrary(
-          store,
-          join(app.getPath("userData"), "career", "resumes"),
-        ),
+        library,
         new GoogleIntegration(
           new KeychainVault(
             join(app.getPath("userData"), "career", "credentials"),
           ),
           (url) => shell.openExternal(url),
+        ),
+        new ResumePipeline(
+          store,
+          join(app.getPath("userData"), "career", "variants"),
+          manager,
+          new RenderCv(
+            app.isPackaged
+              ? undefined
+              : join(app.getAppPath(), ".local/rendercv/bin/rendercv"),
+            join(
+              assets,
+              app.isPackaged
+                ? "typst/fontawesome-0.6.0.tar.gz"
+                : "runtime-dist/typst/fontawesome-0.6.0.tar.gz",
+            ),
+            new RenderCvInstall(
+              join(app.getPath("userData"), "career", "rendercv-2.8"),
+              join(
+                assets,
+                app.isPackaged
+                  ? "typst/rendercv-constraints.txt"
+                  : "runtime-dist/typst/rendercv-constraints.txt",
+              ),
+            ),
+          ),
+          (id) => library.styleReference(id),
+          () => skills.resolve("resume", 32_000)?.instructions.slice(0, 1800),
         ),
       );
       void skills.refreshInstalled();
@@ -298,6 +337,132 @@ if (gotLock) {
           };
         try {
           const value = parsed.data;
+          if (value.type === "connectGoogleFile") {
+            const chosen = await dialog.showOpenDialog(window, {
+              properties: ["openFile"],
+              defaultPath: app.isPackaged
+                ? undefined
+                : join(app.getAppPath(), ".local"),
+              filters: [{ name: "Desktop OAuth client", extensions: ["json"] }],
+            });
+            const path = chosen.filePaths[0];
+            if (chosen.canceled || !path)
+              return { ok: false, message: "File selection cancelled." };
+            return career.handle({
+              type: "googleConnect",
+              kind: value.kind,
+              client: await readOAuthClient(path),
+            });
+          }
+          if (value.type === "openProfileSignup") {
+            const url = profileUrls[value.platform];
+            if (!url)
+              return {
+                ok: false,
+                message: "This provider has no supported signup page.",
+              };
+            await shell.openExternal(url);
+            return { ok: true };
+          }
+          if (value.type === "attachCareerMedia") {
+            const chosen = await dialog.showOpenDialog(window, {
+              properties: ["openFile"],
+              filters: [
+                {
+                  name: "Career media",
+                  extensions: value.recordId
+                    ? ["png", "jpg", "jpeg", "pdf", "txt"]
+                    : ["png", "jpg", "jpeg"],
+                },
+              ],
+            });
+            const path = chosen.filePaths[0];
+            if (chosen.canceled || !path)
+              return { ok: false, message: "File selection cancelled." };
+            const media = await readCareerMedia(path, value.recordId === null);
+            career.store.saveMedia(
+              media.name,
+              media.kind,
+              media.data,
+              value.recordId,
+            );
+            return { ok: true, state: career.state() };
+          }
+          if (value.type === "viewCareerMedia") {
+            const asset = career.store
+              .media()
+              .find(({ id }) => id === value.id);
+            const bytes = asset ? career.store.mediaContent(asset.id) : null;
+            if (!bytes || !asset)
+              return {
+                ok: false,
+                message: "This attachment is no longer available.",
+              };
+            if (asset.kind === "image/png" || asset.kind === "image/jpeg")
+              return {
+                ok: true,
+                mediaPreview: `data:${asset.kind};base64,${Buffer.from(bytes).toString("base64")}`,
+              };
+            const chosen = await dialog.showSaveDialog(window, {
+              title: "Save attachment",
+              defaultPath: asset.name,
+            });
+            if (chosen.canceled || !chosen.filePath)
+              return { ok: false, message: "Export cancelled." };
+            await writeFile(chosen.filePath, bytes, {
+              flag: "wx",
+              mode: 0o600,
+            });
+            return { ok: true };
+          }
+          if (value.type === "viewVariant" || value.type === "exportVariant") {
+            if (!career.variants)
+              return {
+                ok: false,
+                message: "The resume renderer is unavailable.",
+              };
+            const file = career.variants.file(
+              value.id,
+              value.type === "viewVariant" ? "pdf" : value.format,
+            );
+            if (value.type === "viewVariant") {
+              if (await shell.openPath(file))
+                return {
+                  ok: false,
+                  message: "The generated PDF could not be opened.",
+                };
+            } else {
+              const chosen = await dialog.showSaveDialog(window, {
+                title: "Export resume",
+                defaultPath: `resume.${value.format}`,
+                filters: [
+                  {
+                    name: value.format.toUpperCase(),
+                    extensions: [value.format],
+                  },
+                ],
+              });
+              if (chosen.canceled || !chosen.filePath)
+                return { ok: false, message: "Export cancelled." };
+              await copyFile(file, chosen.filePath, constants.COPYFILE_EXCL);
+            }
+            return { ok: true };
+          }
+          if (value.type === "exportMaster") {
+            const chosen = await dialog.showSaveDialog(window, {
+              title: "Export master career record",
+              defaultPath: "master-career.md",
+              filters: [{ name: "Markdown", extensions: ["md"] }],
+            });
+            if (chosen.canceled || !chosen.filePath)
+              return { ok: false, message: "Export cancelled." };
+            await writeFile(
+              chosen.filePath,
+              masterMarkdown(career.store.facts(), career.store.portfolio()),
+              { flag: "wx", mode: 0o600 },
+            );
+            return { ok: true };
+          }
           if (value.type === "exportCareer") {
             const selected = await dialog.showSaveDialog(window, {
               title: "Export career records",

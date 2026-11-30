@@ -37,6 +37,7 @@ import type {
 } from "../../../packages/runtime/src/contracts.js";
 import { GiB, presets } from "../../../packages/runtime/src/models.js";
 import "./styles.css";
+import { BrandParticles } from "./brand/particles.js";
 import { Career, careerTitles, type CareerView } from "./career.js";
 
 declare global {
@@ -55,6 +56,12 @@ function App() {
   const [busy, setBusy] = useState<Request["type"] | null>(null);
   const [progress, setProgress] = useState<Progress>();
   const [notice, setNotice] = useState("");
+  const [effects, setEffects] = useState(
+    () => localStorage.getItem("brand-effects") !== "off",
+  );
+  useEffect(() => {
+    localStorage.setItem("brand-effects", effects ? "on" : "off");
+  }, [effects]);
   const [theme, setTheme] = useState(
     () =>
       localStorage.getItem("theme") ??
@@ -125,6 +132,7 @@ function App() {
     { id: "campaigns", name: "Campaigns", Icon: BriefcaseBusiness },
     { id: "profile", name: "Applicant profile", Icon: UserRound },
     { id: "applications", name: "Applications", Icon: FolderOpen },
+    { id: "portfolio", name: "Portfolio", Icon: Layers3 },
     { id: "resumes", name: "Resumes", Icon: FileText },
     { id: "knowledge", name: "Knowledge", Icon: BookOpen },
     { id: "skills", name: "Runtime skills", Icon: Library },
@@ -141,9 +149,7 @@ function App() {
     <div className="shell">
       <aside className="sidebar">
         <div className="brand">
-          <div className="mark">
-            <Layers3 size={20} strokeWidth={2.5} />
-          </div>
+          <img className="mark" src="./brand/unchud.png" alt="" />
           <span>Unchud</span>
         </div>
         <p className="nav-label">Career</p>
@@ -188,6 +194,14 @@ function App() {
             {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
             {theme === "dark" ? "Light appearance" : "Dark appearance"}
           </button>
+          <label className="particle-pref">
+            <input
+              type="checkbox"
+              checked={effects}
+              onChange={(event) => setEffects(event.target.checked)}
+            />{" "}
+            Decorative particles
+          </label>
         </div>
       </aside>
       <main>
@@ -209,7 +223,12 @@ function App() {
             <Career key={careerView} view={careerView} />
           ) : (
             <>
-              <div className="intro">
+              <div className={view === "setup" ? "intro setup-intro" : "intro"}>
+                {view === "setup" &&
+                  effects &&
+                  (!busy || busy === "inspect") && (
+                    <BrandParticles theme={theme} />
+                  )}
                 <p className="eyebrow">
                   <span />{" "}
                   {view === "setup" ? "GETTING STARTED" : "RUNTIME SETTINGS"}

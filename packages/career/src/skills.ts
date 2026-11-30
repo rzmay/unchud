@@ -26,7 +26,7 @@ export const skillRevision = z.strictObject({
   name: skillId,
   description: z.string().max(1024),
   license: z.string().max(160).optional(),
-  instructions: z.string().min(1).max(24_000),
+  instructions: z.string().min(1).max(32_000),
   digest: z.string().regex(/^[a-f\d]{64}$/),
   commit: z
     .string()
@@ -97,10 +97,10 @@ export function parseSkill(
   companions: Record<string, string> = {},
 ) {
   if (
-    Buffer.byteLength(markdown, "utf8") > 24_000 ||
+    Buffer.byteLength(markdown, "utf8") > 32_000 ||
     markdown.includes("\u0000")
   )
-    throw new Error("Choose a SKILL.md file smaller than 24 KB.");
+    throw new Error("Choose a SKILL.md file smaller than 32 KB.");
   const normalized = markdown.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n");
   const match = normalized.match(/^---\n([\s\S]{1,2500}?)\n---\n([\s\S]+)$/);
   if (!match)
@@ -114,9 +114,12 @@ export function parseSkill(
       "Skill metadata must contain a valid name and description. Skills requesting tools, hooks, or dependencies require separate review.",
     );
   const body = match[2].trim();
+  const audited = body.replace(/^# yaml-language-server: \$schema=.+$/gm, "");
   if (
     !body ||
-    /\b(?:scripts|assets|templates)\/[\w./-]+|\b(?:\.\.\/)+[\w]/i.test(body) ||
+    /\b(?:scripts|assets|templates)\/[\w./-]+|\b(?:\.\.\/)+[\w]/i.test(
+      audited,
+    ) ||
     companionPaths(body).some((path) => !Object.hasOwn(companions, path))
   )
     throw new Error(

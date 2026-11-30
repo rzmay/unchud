@@ -1,3 +1,4 @@
+import { ProfileCreation } from "./profile-creation.js";
 import { useRef, useState } from "react";
 import type { CareerState } from "../../../../packages/career/src/contracts.js";
 import { Search } from "lucide-react";
@@ -320,7 +321,6 @@ const services = {
   website: "Website",
 };
 function Sources({ state, send }: { state: CareerState; send: Send }) {
-  const [service, setService] = useState("website");
   return (
     <div className="columns career-columns">
       <div className="stack">
@@ -449,44 +449,7 @@ function Sources({ state, send }: { state: CareerState; send: Send }) {
         )}
       </div>
       <div className="stack">
-        <Panel title="Add platform or website">
-          <form
-            onSubmit={submit(async (data) => {
-              const raw = value(data, "source").trim();
-              const prefix =
-                service === "github"
-                  ? "https://github.com/"
-                  : service === "linkedin"
-                    ? "https://www.linkedin.com/in/"
-                    : service === "handshake"
-                      ? "https://joinhandshake.com/"
-                      : "";
-              await send({
-                type: "queueSource",
-                url: raw.startsWith("https://") ? raw : prefix + raw,
-              });
-            })}
-          >
-            <label>
-              Platform
-              <select
-                value={service}
-                onChange={(event) => setService(event.target.value)}
-              >
-                {Object.entries(services).map(([id, label]) => (
-                  <option value={id} key={id}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Profile URL or identifier
-              <input name="source" required maxLength={500} />
-            </label>
-            <button className="button primary">Add to connection queue</button>
-          </form>
-        </Panel>
+        <ProfileCreation state={state} send={send} />
         <Panel title="Review profile text">
           <form
             onSubmit={submit(async (data) => {

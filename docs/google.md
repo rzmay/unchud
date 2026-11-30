@@ -19,3 +19,5 @@ Choose a date range and optionally enter an employer. Unchud fetches up to 30 ma
 ## Find an interview time
 
 Enter the IDs of the calendars to consider, such as `primary`, select a working window in your configured system timezone, and provide interview duration and a buffer. The app returns candidate time slots outside existing events. Availability is a point-in-time view. Event creation, rescheduling, and cancellations require a future write integration. [Google Calendar free/busy API](https://developers.google.com/workspace/calendar/api/v3/reference/freebusy/query)
+
+Use **Use OAuth client file** to select the downloaded Desktop credentials JSON instead of typing its fields. For this development checkout, the supplied file lives in the ignored `.local` directory. The app reads it through the system file picker and grants access only after browser consent.

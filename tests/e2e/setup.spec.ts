@@ -198,3 +198,120 @@ async function pageTheme(page: import("@playwright/test").Page) {
     current === "light" ? "dark" : "light",
   );
 }
+
+test("builds a portfolio, opens both profile paths, and honors particle preferences", async () => {
+  const profile = await mkdtemp(join(tmpdir(), "unchud-creator-e2e-"));
+  const instance = await launchDesktop(profile);
+  try {
+    const page = await instance.firstWindow();
+    await expect(page.locator(".brand img")).toBeVisible();
+    await expect
+      .poll(async () =>
+        page
+          .locator(".brand img")
+          .evaluate((node: HTMLImageElement) => node.naturalWidth),
+      )
+      .toBeGreaterThan(0);
+    await instance.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0].setSize(1280, 870),
+    );
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    const canvas = page.locator(".brand-particles");
+    await expect(canvas).toHaveAttribute(
+      "data-particle-state",
+      /^(frozen|unavailable)$/,
+      { timeout: 10_000 },
+    );
+    if ((await canvas.getAttribute("data-particle-state")) === "frozen") {
+      const pixels = () =>
+        canvas.evaluate((element: HTMLCanvasElement) => element.toDataURL());
+      const frame = await pixels();
+      await expect.poll(pixels).toBe(frame);
+    }
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(page.locator(".brand-particles")).toHaveCount(0);
+    await page.getByLabel("Decorative particles").uncheck();
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await expect(page.locator(".brand-particles")).toHaveCount(0);
+    await page.getByRole("button", { name: "Portfolio", exact: true }).click();
+    await page.getByLabel("Name", { exact: true }).fill("Graphics Preview");
+    await page
+      .getByLabel("Short description")
+      .fill("Built a local preview for engineers.");
+    await page.getByLabel("Technologies and skills").fill("TypeScript, WebGL");
+    await page.getByRole("button", { name: "Save career record" }).click();
+    await expect(page.getByText("Career record saved.")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /Graphics Preview/ }),
+    ).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath("portfolio.png") });
+    await page
+      .getByRole("button", { name: "Applicant profile", exact: true })
+      .click();
+    await page.getByRole("button", { name: "Profile sources" }).click();
+    await page.getByRole("button", { name: "Create new account" }).click();
+    await expect(
+      page.getByRole("button", { name: "Draft profile locally" }),
+    ).toBeVisible();
+    await expect(
+      page.getByLabel("Also analyze up to eight recent sent Gmail messages"),
+    ).not.toBeChecked();
+    await page.getByRole("button", { name: "Link existing account" }).click();
+    await expect(page.getByLabel("Profile URL or identifier")).toBeVisible();
+    await page.getByRole("button", { name: "Resumes", exact: true }).click();
+    await page.getByRole("button", { name: "Generate and export" }).click();
+    await expect(page.getByLabel("Template", { exact: true })).toBeVisible();
+    if (process.env.UNCHUD_TEST_RESUMES) {
+      test.setTimeout(180_000);
+      if (process.env.UNCHUD_E2E_EXECUTABLE) {
+        await instance.evaluate(({ dialog }) => {
+          dialog.showMessageBox = async () => ({
+            response: 1,
+            checkboxChecked: false,
+          });
+        });
+        await page.getByText("RenderCV setup", { exact: true }).click();
+        await page
+          .getByRole("button", { name: "Install or repair RenderCV" })
+          .click();
+        await expect(page.getByText("RenderCV is ready.")).toBeVisible({
+          timeout: 145_000,
+        });
+      }
+      await page.getByLabel("Applicant name").fill("Alex Example");
+      await page
+        .getByLabel("Use local model to select and order evidence")
+        .uncheck();
+      await page
+        .getByRole("button", { name: "Generate resume", exact: true })
+        .click();
+      await expect(
+        page.getByText("Page count matches the target."),
+      ).toBeVisible();
+      const filename = join(profile, "exported.pdf");
+      await instance.evaluate(({ dialog }, target) => {
+        dialog.showSaveDialog = async () => ({
+          canceled: false,
+          filePath: target,
+        });
+      }, filename);
+      await page
+        .getByRole("button", { name: "Export PDF", exact: true })
+        .click();
+      const { readFile } = await import("node:fs/promises");
+      await expect
+        .poll(async () =>
+          (await readFile(filename).catch(() => Buffer.alloc(0)))
+            .subarray(0, 5)
+            .toString(),
+        )
+        .toBe("%PDF-");
+    }
+    await page.screenshot({
+      path: test.info().outputPath("resume-generator.png"),
+    });
+  } finally {
+    await instance.close();
+    await rm(profile, { recursive: true, force: true });
+  }
+});
