@@ -185,6 +185,7 @@ if (gotLock) {
     );
     const assets = app.isPackaged ? process.resourcesPath : root;
     const data = join(app.getPath("userData"), "local-runtime");
+    const careerData = join(app.getPath("userData"), "career");
     const workspace = join(
       assets,
       app.isPackaged ? "workspace" : "openclaw/workspace",
@@ -204,9 +205,7 @@ if (gotLock) {
       );
     });
     try {
-      const store = new CareerStore(
-        join(app.getPath("userData"), "career", "career.sqlite3"),
-      );
+      const store = new CareerStore(join(careerData, "career.sqlite3"));
       const skills = new SkillService(store);
       skills.initialize(
         await readFile(
@@ -214,10 +213,7 @@ if (gotLock) {
           "utf8",
         ),
       );
-      const library = new ResumeLibrary(
-        store,
-        join(app.getPath("userData"), "career", "resumes"),
-      );
+      const library = new ResumeLibrary(store, join(careerData, "resumes"));
       career = new CareerService(
         store,
         skills,
@@ -226,14 +222,12 @@ if (gotLock) {
         undefined,
         library,
         new GoogleIntegration(
-          new KeychainVault(
-            join(app.getPath("userData"), "career", "credentials"),
-          ),
+          new KeychainVault(join(careerData, "credentials")),
           (url) => shell.openExternal(url),
         ),
         new ResumePipeline(
           store,
-          join(app.getPath("userData"), "career", "variants"),
+          join(careerData, "variants"),
           manager,
           new RenderCv(
             app.isPackaged
@@ -246,7 +240,7 @@ if (gotLock) {
                 : "runtime-dist/typst/fontawesome-0.6.0.tar.gz",
             ),
             new RenderCvInstall(
-              join(app.getPath("userData"), "career", "rendercv-2.8"),
+              join(careerData, "rendercv-2.8"),
               join(
                 assets,
                 app.isPackaged
@@ -513,6 +507,14 @@ if (gotLock) {
               { mode: 0o600, flag: "wx" },
             );
             return { ok: true };
+          }
+          if (value.type === "revealCareerData") {
+            return (await shell.openPath(careerData))
+              ? {
+                  ok: false,
+                  message: "Finder could not open the local data folder.",
+                }
+              : { ok: true };
           }
           if (value.type === "openSkillSource") {
             const entry = career.skills

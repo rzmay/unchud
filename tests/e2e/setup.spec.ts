@@ -1,5 +1,5 @@
 import { _electron as electron, expect, test } from "@playwright/test";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -26,6 +26,9 @@ test("opens the desktop shell and checks navigation, theme, hardware and IPC val
     await expect(
       window.getByRole("heading", { name: "Add your resume" }),
     ).toBeVisible();
+    await expect(
+      window.getByRole("heading", { name: "Add your resume" }),
+    ).toHaveCSS("font-family", /New York.*Georgia/);
     await window.getByRole("button", { name: "Setup", exact: true }).click();
     await expect(
       window.getByRole("heading", { name: "Set up your local runtime." }),
@@ -80,6 +83,23 @@ test("opens the desktop shell and checks navigation, theme, hardware and IPC val
     expect(await window.evaluate(() => "require" in globalThis.window)).toBe(
       false,
     );
+    await app.evaluate(({ shell }) => {
+      shell.openPath = async (path) => {
+        Reflect.set(shell, "fixtureOpenedPath", path);
+        return "";
+      };
+    });
+    await window
+      .getByRole("button", { name: "Knowledge", exact: true })
+      .click();
+    await window
+      .getByRole("button", { name: "Open local data folder" })
+      .click();
+    await expect
+      .poll(() =>
+        app.evaluate(({ shell }) => Reflect.get(shell, "fixtureOpenedPath")),
+      )
+      .toBe(await realpath(join(profile, "career")));
   } finally {
     await app.close();
     await rm(profile, { recursive: true, force: true });

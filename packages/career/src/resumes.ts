@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import { mkdir, open, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
-import { PDFDocument } from "pdf-lib";
+import { PDFDict, PDFDocument, PDFName, type PDFPage } from "pdf-lib";
 import type { CareerStore } from "./store.js";
 
 export const resumeFormats = [".pdf", ".docx", ".txt", ".md", ".tex"] as const;
@@ -18,6 +18,39 @@ export type Resume = {
 };
 
 const maxFileSize = 12_000_000;
+const referenceFonts: [RegExp, string][] = [
+  [/^(Times(?:NewRoman|-)|NimbusRoman)/i, "Times / Times New Roman (serif)"],
+  [/^Georgia/i, "Georgia (serif)"],
+  [/^(Helvetica|Arial|NimbusSans)/i, "Helvetica / Arial (sans serif)"],
+  [/^Calibri/i, "Calibri (sans serif)"],
+  [/^(Courier|NimbusMono)/i, "Courier (monospaced)"],
+  [/^(LatinModern|LMRoman|CMR\d)/i, "Latin Modern / Computer Modern (serif)"],
+];
+
+function pdfFontHints(page: PDFPage) {
+  try {
+    const fonts = page.node
+      .Resources()
+      ?.lookupMaybe(PDFName.of("Font"), PDFDict);
+    const hints = new Set<string>();
+    for (const entry of fonts?.values().slice(0, 32) ?? []) {
+      const font = page.doc.context.lookupMaybe(entry, PDFDict);
+      const name = font
+        ?.lookupMaybe(PDFName.of("BaseFont"), PDFName)
+        ?.decodeText()
+        .replace(/^[A-Z]{6}\+/, "");
+      const family =
+        name && referenceFonts.find(([pattern]) => pattern.test(name));
+      if (family) hints.add(family[1]);
+    }
+    return hints.size
+      ? `Recognized first-page font families: ${[...hints].join("; ")}.`
+      : "";
+  } catch {
+    return "";
+  }
+}
+
 export class ResumeLibrary {
   constructor(
     readonly store: CareerStore,
@@ -128,16 +161,22 @@ export class ResumeLibrary {
     if (item.format === ".pdf") {
       try {
         const pdf = await PDFDocument.load(data);
-        const page = pdf.getPage(0).getSize();
+        const firstPage = pdf.getPage(0);
+        const { width, height } = firstPage.getSize();
+        const shorterSide = Math.min(width, height);
+        const longerSide = Math.max(width, height);
         return [
           item.notes,
-          `Reference page: ${Math.round(page.width)} × ${Math.round(page.height)} points.`,
-          Math.abs(page.width - 595) < 4 && Math.abs(page.height - 842) < 4
+          `Reference page: ${Math.round(width)} × ${Math.round(height)} points.`,
+          Math.abs(shorterSide - 595) < 4 && Math.abs(longerSide - 842) < 4
             ? "Paper size: A4"
-            : Math.abs(page.width - 612) < 4 && Math.abs(page.height - 792) < 4
+            : Math.abs(shorterSide - 612) < 4 && Math.abs(longerSide - 792) < 4
               ? "Paper size: US Letter"
               : "",
-        ].join("\n");
+          pdfFontHints(firstPage),
+        ]
+          .filter(Boolean)
+          .join("\n");
       } catch {
         return item.notes;
       }

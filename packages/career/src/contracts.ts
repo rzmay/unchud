@@ -107,6 +107,7 @@ export const careerRequest = z.discriminatedUnion("type", [
   z.object({ type: z.literal("gmailScan"), search: gmailSearch }),
   z.object({ type: z.literal("calendarAvailability"), search: freeBusyInput }),
   z.object({ type: z.literal("exportCareer") }),
+  z.strictObject({ type: z.literal("revealCareerData") }),
   z.object({ type: z.literal("openSkillSource"), id: skill }),
   z.object({
     type: z.literal("openJobSource"),

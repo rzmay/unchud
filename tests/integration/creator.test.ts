@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { PDFDocument } from "pdf-lib";
+import { PDFDocument, StandardFonts } from "pdf-lib";
 import { expect, it, vi } from "vitest";
 import { CareerStore } from "../../packages/career/src/store.js";
 import {
@@ -291,6 +291,32 @@ it("uses an editable resume as a style reference without changing its original b
     ).toBe(source);
     expect(variant.evidence).toEqual([record.id]);
     expect(engine.mock.calls[0]).toEqual([expect.stringContaining("size: a4")]);
+  } finally {
+    store.db.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+it("reads recognized PDF font families and paper size without copying applicant text into the style hints", async () => {
+  const { writeFile } = await import("node:fs/promises");
+  const { ResumeLibrary } =
+    await import("../../packages/career/src/resumes.js");
+  const directory = await mkdtemp(join(tmpdir(), "unchud-pdf-reference-"));
+  const store = new CareerStore(":memory:");
+  try {
+    const pdf = await PDFDocument.create();
+    const page = pdf.addPage([842, 595]);
+    page.drawText("Private resume content", {
+      font: await pdf.embedFont(StandardFonts.TimesRoman),
+    });
+    const original = join(directory, "reference.pdf");
+    await writeFile(original, await pdf.save());
+    const library = new ResumeLibrary(store, join(directory, "originals"));
+    const imported = await library.importOriginal(original);
+    const hints = await library.styleReference(imported.id);
+    expect(hints).toContain("Paper size: A4");
+    expect(hints).toContain("Times / Times New Roman (serif)");
+    expect(hints).not.toContain("Private resume content");
   } finally {
     store.db.close();
     await rm(directory, { recursive: true, force: true });

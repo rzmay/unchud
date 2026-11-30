@@ -73,6 +73,7 @@ export class CareerService {
           | "previewLocalSkill"
           | "importResume"
           | "exportCareer"
+          | "revealCareerData"
           | "openSkillSource"
           | "openJobSource"
           | "connectGoogleFile"

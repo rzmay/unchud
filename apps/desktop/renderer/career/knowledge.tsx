@@ -24,14 +24,22 @@ export function KnowledgeView({
     <div className="columns career-columns">
       <div className="stack">
         <Panel title="Knowledge entries">
-          <button
-            className="button secondary"
-            onClick={async () => {
-              setExported(!!(await send({ type: "exportCareer" })));
-            }}
-          >
-            Export career records
-          </button>
+          <div className="inline-actions">
+            <button
+              className="button secondary"
+              onClick={async () => {
+                setExported(!!(await send({ type: "exportCareer" })));
+              }}
+            >
+              Export career records
+            </button>
+            <button
+              className="button secondary"
+              onClick={() => void send({ type: "revealCareerData" })}
+            >
+              Open local data folder
+            </button>
+          </div>
           {exported && (
             <p className="small" role="status">
               Career records exported.

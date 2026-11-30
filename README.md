@@ -22,6 +22,8 @@ The app uses local inference and local storage for career data. Public website r
 
 Use **Portfolio** to build an editable master career record. In **Applicant profile → Profile sources**, link an account or draft a new profile first. You can learn a reusable writing style from selected sent mail and posts you authored. [Profile, portfolio, and resume guide](docs/profile-and-resumes.md)
 
+[Privacy policy](docs/privacy.md) · [Terms of use](docs/terms.md)
+
 ## Develop
 
 Install Node.js 24.22.3 and npm 11.19.0. If you already have this repository open, start at `npm ci`. For a fresh checkout, set `UNCHUD_REPO_URL` to your hosted or local clone source.
